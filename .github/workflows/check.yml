@@ -17,6 +17,9 @@ jobs:
       - name: JavaScript parses
         run: for f in assets/*.js; do node --check "$f"; done
 
+      - name: Engine unit tests
+        run: node --test tools/
+
       - name: Regenerate the search corpus and manifest
         run: python3 tools/build_search_index.py
 

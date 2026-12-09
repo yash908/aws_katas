@@ -10,6 +10,7 @@ hand-maintained static site:
   4. every .quiz[data-answer] index is inside the range of its buttons
   5. every page is listed in assets/nav.js PAGES, and every PAGES entry exists
   6. the generated corpus (search-data.js) and manifest (index.json) match the pages
+  7. every course unit's steps equal the h2 ids on its page, in order
 
 Usage: python3 tools/check.py [--quiet]
 Exit code 0 = clean, 1 = problems found.
@@ -117,6 +118,52 @@ def generated_problems(ids_by_page, heads_by_page):
     return problems
 
 
+def course_problems(ids_by_page, h2_by_page, nav):
+    """assets/course-data.js is the course; the pages are the truth it must match."""
+    path = os.path.join(ROOT, "assets", "course-data.js")
+    if not os.path.exists(path):
+        return ["assets/course-data.js missing"]
+    raw = open(path, encoding="utf-8").read()
+    try:
+        data = json.loads(raw[raw.find("{"):raw.rfind("}") + 1])
+    except Exception as exc:  # noqa: BLE001 - report, never raise
+        return [f"assets/course-data.js is not strict JSON: {exc}"]
+
+    units = data.get("units") or []
+    if not units:
+        return ["course-data.js: no units"]
+
+    problems, seen_units, seen_pages = [], set(), set()
+    for unit in units:
+        uid = unit.get("id") or "?"
+        page = unit.get("page")
+        if uid in seen_units:
+            problems.append(f"course-data.js: duplicate unit id {uid}")
+        seen_units.add(uid)
+        if page not in ids_by_page:
+            problems.append(f"course-data.js: unit {uid} points at {page}, which does not exist")
+            continue
+        if page in seen_pages:
+            problems.append(f"course-data.js: {page} is used by more than one unit")
+        seen_pages.add(page)
+        for key in ("label", "title", "summary"):
+            if not unit.get(key):
+                problems.append(f"course-data.js: unit {uid} missing {key}")
+        listed = [s.get("id") for s in (unit.get("steps") or [])]
+        actual = h2_by_page.get(page, [])
+        if listed != actual:
+            problems.append(
+                f"course-data.js: unit {uid} does not match the h2 ids on {page} "
+                f"— manifest {listed}, page {actual}"
+            )
+        for step in (unit.get("steps") or []):
+            if not step.get("title"):
+                problems.append(f"course-data.js: unit {uid} step {step.get('id')} has no title")
+        if nav and page not in nav:
+            problems.append(f"course-data.js: unit {uid} page {page} is not linked from assets/nav.js")
+    return problems
+
+
 def main(quiet=False):
     problems = []
     all_pages = pages()
@@ -126,6 +173,7 @@ def main(quiet=False):
 
     ids_by_page = {}
     heads_by_page = {}
+    h2_by_page = {}
     for page in all_pages:
         html = read(page)
         found = ID.findall(html)
@@ -134,6 +182,7 @@ def main(quiet=False):
             problems.append(f"{page}: duplicate id(s) {sorted(dupes)}")
         ids_by_page[page] = set(found)
         heads_by_page[page] = set(re.findall(r'<h[1-4][^>]*\bid="([^"]+)"', html))
+        h2_by_page[page] = re.findall(r'<h2[^>]*\bid="([^"]+)"', html)
 
     for page in all_pages:
         html = read(page)
@@ -184,6 +233,7 @@ def main(quiet=False):
             if p not in nav:
                 problems.append(f"{p}: exists but is not linked from assets/nav.js (unreachable)")
 
+    problems += course_problems(ids_by_page, h2_by_page, nav)
     if problems:
         for p in problems:
             print("FAIL", p)
