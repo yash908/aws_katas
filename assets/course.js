@@ -3,10 +3,10 @@
    step 2 of 6", with progress that survives a reload. Pure functions first
    (tools/course.test.js runs them under node --test); DOM wiring is mount*(). */
 (function (root, factory) {
-  var api = factory();
+  var api = factory(root);
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Course = api;
-})(typeof self !== "undefined" ? self : this, function () {
+})(typeof self !== "undefined" ? self : this, function (root) {
   "use strict";
 
   function key(unitId, stepId) { return unitId + "#" + stepId; }
