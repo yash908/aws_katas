@@ -295,3 +295,105 @@ hr { border: none; border-top: 1px solid var(--line); margin: 30px 0; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .nowrap { white-space: nowrap; }
+
+
+/* ==========================================================================
+   Phase 1 additions — deep links, flowcharts, error cards, quiz engine,
+   offline search, print. Everything below reads from the :root tokens above.
+   ========================================================================== */
+
+/* Tables scroll on narrow screens instead of pushing the whole page wide. */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 12px 0; border-radius: 10px; }
+.table-wrap > table { margin: 0; min-width: 560px; }
+
+/* Keyboard focus is always visible; mouse users never see a ring. */
+:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+
+/* Respect the OS setting: no smooth scroll, no transitions. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
+
+/* ---- flowchart primitives (inline SVG) ---------------------------------- */
+.fc { display: block; width: 100%; height: auto; margin: 18px 0; }
+.fc .box      { fill: var(--panel);   stroke: var(--line);     stroke-width: 1.4; }
+.fc .box-ok   { fill: rgba(53,196,122,.10);  stroke: var(--ok); }
+.fc .box-bad  { fill: rgba(255,93,93,.10);   stroke: var(--bad); }
+.fc .box-warn { fill: rgba(255,176,32,.10);  stroke: var(--warn); }
+.fc .box-hi   { fill: rgba(74,163,255,.10);  stroke: var(--accent-2); }
+.fc .t   { fill: var(--ink);   font-size: 13px; font-weight: 600; }
+.fc .s   { fill: var(--muted); font-size: 11.5px; }
+.fc .m   { fill: var(--muted); font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; }
+.fc .edge      { stroke: #46536e; stroke-width: 1.5; fill: none; }
+.fc .edge-ok   { stroke: var(--ok); }
+.fc .edge-bad  { stroke: var(--bad); }
+.fc .edge-dash { stroke-dasharray: 5 4; }
+.fc .lbl { fill: var(--muted); font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; }
+
+/* ---- "the same thing in your OS" callout ------------------------------- */
+.note-os { border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 0 10px 10px 0; padding: 12px 16px; margin: 14px 0; }
+.note-os .tag { display: inline-block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 4px; }
+.note-os p { margin: 6px 0 0; }
+.note-os code { background: var(--code-bg); }
+
+/* ---- error cards (diagnostics page) ------------------------------------ */
+.err { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); margin: 18px 0; overflow: hidden; }
+.err > header { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.err .code { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--bad); }
+.err .layer { font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); border: 1px solid var(--line); padding: 1px 8px; border-radius: 999px; }
+.err .body { padding: 2px 16px 14px; }
+.err .body p { margin: 8px 0; }
+.err ol { margin: 8px 0 10px 18px; padding: 0; }
+.err li { margin: 5px 0; }
+.err .why { color: var(--muted); font-size: 14px; }
+.err pre { margin: 10px 0; }
+
+/* ---- quiz: score bar, retry, persistence ------------------------------- */
+.quiz .opts button:disabled { cursor: default; }
+.quiz-score { display: flex; align-items: center; gap: 10px; margin: 4px 0 16px; color: var(--muted); font-size: 14px; }
+.quiz-score .bar { flex: 1; height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
+.quiz-score .bar > i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .3s ease; }
+.quiz-score button { background: none; border: 0; color: var(--accent-2); cursor: pointer; font-size: 13px; padding: 0; }
+.quiz-score button:hover { text-decoration: underline; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- nav: reference menu + search -------------------------------------- */
+.nav-more { position: relative; }
+.nav-more > summary { list-style: none; cursor: pointer; color: var(--muted); padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+.nav-more > summary::-webkit-details-marker { display: none; }
+.nav-more[open] > summary, .nav-more > summary:hover { background: var(--panel-2); color: var(--ink); }
+.nav-more .menu { position: absolute; right: 0; top: 36px; min-width: 250px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 14px 34px rgba(0,0,0,.38); z-index: 60; }
+.nav-more .menu a { display: block; padding: 8px 10px; border-radius: 8px; color: var(--muted); font-size: 14px; }
+.nav-more .menu a:hover { background: var(--panel-2); color: var(--ink); text-decoration: none; }
+
+.search-btn { margin-left: auto; display: flex; align-items: center; gap: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 5px 10px; font-size: 13px; cursor: pointer; font-family: inherit; }
+.search-btn:hover { color: var(--ink); border-color: var(--accent-2); }
+.search-btn kbd { font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+.search-modal { position: fixed; inset: 0; background: rgba(6,9,15,.72); z-index: 200; display: none; padding: 8vh 16px 16px; }
+.search-modal.open { display: block; }
+.search-panel { max-width: 720px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+.search-input { width: 100%; background: var(--panel); color: var(--ink); border: 0; border-bottom: 1px solid var(--line); padding: 16px 18px; font-size: 16px; font-family: inherit; }
+.search-input:focus { outline: none; }
+.search-results { max-height: 60vh; overflow-y: auto; }
+.search-results a { display: block; padding: 12px 18px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.search-results a:last-child { border-bottom: 0; }
+.search-results a:hover, .search-results a.sel { background: var(--panel-2); text-decoration: none; }
+.search-results .where { color: var(--accent); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; display: block; }
+.search-results .snip { color: var(--muted); font-size: 13.5px; display: block; margin-top: 2px; }
+.search-results .none { padding: 18px; color: var(--muted); }
+
+/* ---- print: one clean sheet, no chrome --------------------------------- */
+@media print {
+  :root { --bg: #fff; --panel: #fff; --panel-2: #f4f5f7; --ink: #111; --muted: #555;
+          --line: #ccc; --code-bg: #f5f5f5; --accent: #8a4b00; --accent-2: #0b57d0; }
+  body { background: #fff; color: #111; font-size: 10.5pt; }
+  header.site, footer.site, .pager, .search-btn, .search-modal, .quiz .opts, .nav-more { display: none !important; }
+  main { max-width: none; }
+  a { color: #111; text-decoration: underline; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 8.5pt; color: #555; }
+  .err, .card, .callout, .note-os, table, pre, .fc { break-inside: avoid; }
+  pre { white-space: pre-wrap; border: 1px solid #ccc; }
+}

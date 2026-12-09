@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Error diagnostics — read the failure, not the symptom</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Reference · diagnostics</div>
+  <h1 id="read-the-failure-not-the-symptom">Read the failure, not the symptom</h1>
+  <p class="lede">
+    Every symptom in this stack — a task that never starts, a 503, a timeout — is one of four jobs
+    failing. The error string tells you which one if you know where to look in it. This page is the
+    lookup table: the exact strings, the layer each belongs to, and the order to check things in.
+  </p>
+
+  <div class="callout">
+    <p><strong>The one habit that matters.</strong> Before you change anything, decide <em>who</em>
+    returned the error. A message produced by the ECS agent, by the load balancer, by the kernel, and
+    by your application look different and point at different owners. Everything below is organised
+    by that question.</p>
+  </div>
+
+  <h2 id="the-four-owners-of-an-error">The four owners of an error</h2>
+  <p>
+    An error has an author. The author decides what you are allowed to conclude — and what you must
+    not touch yet.
+  </p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>Who said it</th><th>Looks like</th><th>What it proves</th><th>What it does not tell you</th></tr></thead>
+    <tbody>
+      <tr><td><strong>ECS agent</strong> (on the instance)</td><td><code>CannotPullContainerError</code>, <code>ResourceInitializationError</code>, <code>TaskFailedToStart</code></td><td>Your container never ran. There will be no application logs.</td><td>Whether the app is healthy — it was never started.</td></tr>
+      <tr><td><strong>The kernel</strong> (cgroup, signals)</td><td>exit <code>137</code>, <code>143</code>, <code>OutOfMemory</code></td><td>The process ran and was terminated from outside.</td><td>Whether the code is correct.</td></tr>
+      <tr><td><strong>Load balancer</strong> (L7)</td><td><code>503</code>, <code>HTTPCode_ELB_5XX</code></td><td>TCP+TLS reached the ALB. DNS and routing to it are fine.</td><td>Whether the target is up, or why it is not.</td></tr>
+      <tr><td><strong>Your application</strong></td><td>a stack trace, <code>500</code>, <code>ECONNREFUSED</code></td><td>The process is running and reached the code path that failed.</td><td>Anything about infrastructure — except what the app observed.</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note-os">
+    <span class="tag">the same idea in your OS</span>
+    <p>This is <code>systemctl status</code> telling you <em>which unit</em> failed. A failure in
+    <code>ExecStartPre</code> is not a failure of your binary; a process killed by the OOM killer is
+    not a crash; a 502 from nginx means nginx is alive and its upstream is not. Same discipline,
+    different nouns.</p>
+  </div>
+
+  <h2 id="where-to-look-first">Where to look first</h2>
+  <p>
+    Walk this ladder top to bottom. Each rung is a question you can answer from one command, and each
+    answer points at exactly one lesson.
+  </p>
+
+  <svg class="fc" viewBox="0 0 900 470" role="img" aria-label="Decision ladder: from a task that is not running, through PROVISIONING, image pull, secrets, application exit and load balancer health, to a working path">
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+      </marker>
+    </defs>
+
+    <rect class="box box-hi" x="16"  y="8"   width="392" height="46" rx="10"></rect>
+    <text class="t" x="32" y="37">The service will not hold a running task</text>
+
+    <rect class="box" x="16" y="74"  width="392" height="46" rx="10"></rect>
+    <text class="t" x="32" y="96">Stuck in PROVISIONING, no stop reason?</text>
+    <text class="s" x="32" y="112">events repeat “has started 1 tasks”</text>
+
+    <rect class="box" x="16" y="140" width="392" height="46" rx="10"></rect>
+    <text class="t" x="32" y="162">stoppedReason: CannotPullContainerError?</text>
+    <text class="s" x="32" y="178">the image never arrived</text>
+
+    <rect class="box" x="16" y="206" width="392" height="46" rx="10"></rect>
+    <text class="t" x="32" y="228">stoppedReason: ResourceInitializationError?</text>
+    <text class="s" x="32" y="244">the agent failed before the app started</text>
+
+    <rect class="box" x="16" y="272" width="392" height="46" rx="10"></rect>
+    <text class="t" x="32" y="294">Essential container exited (an exit code exists)?</text>
+    <text class="s" x="32" y="310">the app ran and stopped</text>
+
+    <rect class="box" x="16" y="338" width="392" height="46" rx="10"></rect>
+    <text class="t" x="32" y="360">Task RUNNING but the request fails?</text>
+    <text class="s" x="32" y="376">users see 503 or a timeout</text>
+
+    <rect class="box box-ok" x="16" y="404" width="392" height="46" rx="10"></rect>
+    <text class="t" x="32" y="433">Path is fine — go read application logs and metrics</text>
+
+    <rect class="box box-bad" x="486" y="74"  width="398" height="46" rx="10"></rect>
+    <text class="t" x="502" y="96">Placement: memory, ENIs, subnet IPs, ASG max</text>
+    <text class="s" x="502" y="112">Lesson 1 · capacity and addressing</text>
+
+    <rect class="box box-bad" x="486" y="140" width="398" height="46" rx="10"></rect>
+    <text class="t" x="502" y="162">Image ref, execution role, path to ECR</text>
+    <text class="s" x="502" y="178">Lesson 4 · the two IAM roles</text>
+
+    <rect class="box box-bad" x="486" y="206" width="398" height="46" rx="10"></rect>
+    <text class="t" x="502" y="228">Execution role, secret ARN, secrets endpoint</text>
+    <text class="s" x="502" y="244">Secrets reference · runtime config</text>
+
+    <rect class="box box-warn" x="486" y="272" width="398" height="46" rx="10"></rect>
+    <text class="t" x="502" y="294">Read the code: 137 = killed, 143 = asked to stop, 1 = app</text>
+    <text class="s" x="502" y="310">Kernel signals · cgroups</text>
+
+    <rect class="box box-warn" x="486" y="338" width="398" height="46" rx="10"></rect>
+    <text class="t" x="502" y="360">Health contract, target group, security group</text>
+    <text class="s" x="502" y="376">Lesson 2 · filtering, Lesson 4 · 503</text>
+
+    <line class="edge" x1="210" y1="54"  x2="210" y2="72"  marker-end="url(#a)"></line>
+    <line class="edge" x1="210" y1="120" x2="210" y2="138" marker-end="url(#a)"></line>
+    <line class="edge" x1="210" y1="186" x2="210" y2="204" marker-end="url(#a)"></line>
+    <line class="edge" x1="210" y1="252" x2="210" y2="270" marker-end="url(#a)"></line>
+    <line class="edge" x1="210" y1="318" x2="210" y2="336" marker-end="url(#a)"></line>
+    <line class="edge" x1="210" y1="384" x2="210" y2="402" marker-end="url(#a)"></line>
+
+    <line class="edge edge-bad" x1="408" y1="97"  x2="484" y2="97"  marker-end="url(#a)"></line>
+    <line class="edge edge-bad" x1="408" y1="163" x2="484" y2="163" marker-end="url(#a)"></line>
+    <line class="edge edge-bad" x1="408" y1="229" x2="484" y2="229" marker-end="url(#a)"></line>
+    <line class="edge" x1="408" y1="295" x2="484" y2="295" marker-end="url(#a)"></line>
+    <line class="edge" x1="408" y1="361" x2="484" y2="361" marker-end="url(#a)"></line>
+
+    <text class="lbl" x="420" y="92">yes</text>
+    <text class="lbl" x="420" y="158">yes</text>
+    <text class="lbl" x="420" y="224">yes</text>
+    <text class="lbl" x="420" y="290">yes</text>
+    <text class="lbl" x="420" y="356">yes</text>
+    <text class="lbl" x="216" y="132">no</text>
+    <text class="lbl" x="216" y="198">no</text>
+    <text class="lbl" x="216" y="264">no</text>
+    <text class="lbl" x="216" y="330">no</text>
+    <text class="lbl" x="216" y="396">no</text>
+  </svg>
+
+  <h2 id="instrument-the-path-in-four-steps">Instrument the path in four steps</h2>
+  <p>
+    When the question is "can this reach that", do not guess. Narrow the path with four tools, each of
+    which proves exactly one layer. Stop at the first one that fails — everything after it is noise.
+  </p>
+
+  <svg class="fc" viewBox="0 0 900 210" role="img" aria-label="Four-stage instrumentation ladder: DNS lookup, TCP connect, HTTP request, then metrics and logs">
+    <defs>
+      <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+      </marker>
+    </defs>
+
+    <rect class="box" x="10" y="46" width="200" height="92" rx="10"></rect>
+    <text class="m" x="26" y="72">dig +short api.example.com</text>
+    <text class="t" x="26" y="98">Name → address</text>
+    <text class="s" x="26" y="116">fails ⇒ NXDOMAIN, resolver, zone</text>
+
+    <rect class="box" x="240" y="46" width="200" height="92" rx="10"></rect>
+    <text class="m" x="256" y="72">nc -vz host 443</text>
+    <text class="t" x="256" y="98">SYN → SYN/ACK</text>
+    <text class="s" x="256" y="116">fails ⇒ route, SG, NACL, no listener</text>
+
+    <rect class="box" x="470" y="46" width="200" height="92" rx="10"></rect>
+    <text class="m" x="486" y="72">curl -v https://host/health</text>
+    <text class="t" x="486" y="98">TLS → HTTP status</text>
+    <text class="s" x="486" y="116">fails ⇒ cert, Host header, app</text>
+
+    <rect class="box box-hi" x="700" y="46" width="190" height="92" rx="10"></rect>
+    <text class="m" x="716" y="72">aws elbv2 describe-…</text>
+    <text class="t" x="716" y="98">L7 truth</text>
+    <text class="s" x="716" y="116">target health, ELB vs target 5XX</text>
+
+    <line class="edge" x1="210" y1="92" x2="238" y2="92" marker-end="url(#b)"></line>
+    <line class="edge" x1="440" y1="92" x2="468" y2="92" marker-end="url(#b)"></line>
+    <line class="edge" x1="670" y1="92" x2="698" y2="92" marker-end="url(#b)"></line>
+
+    <text class="lbl" x="10" y="30">1 · udp/53</text>
+    <text class="lbl" x="240" y="30">2 · tcp/443 handshake</text>
+    <text class="lbl" x="470" y="30">3 · tls + http</text>
+    <text class="lbl" x="700" y="30">4 · load balancer view</text>
+
+    <text class="s" x="10" y="176">Each step assumes the previous one passed. A successful <tspan class="m">dig</tspan> says nothing about reachability; a successful <tspan class="m">nc</tspan> says nothing about HTTP.</text>
+    <text class="s" x="10" y="196">This is the same ladder the simulator walks — the order is the lesson.</text>
+  </svg>
+
+  <h2 id="an-os-and-networking-to-aws-translation">An OS-and-networking to AWS translation</h2>
+  <p>
+    None of this is new technology. Every construct in AWS has a direct ancestor on a Linux box, and
+    knowing the ancestor is what makes a failure readable.
+  </p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>What you already know</th><th>What AWS calls it</th><th>Where it bites</th></tr></thead>
+    <tbody>
+      <tr><td><code>ip addr</code> — interface with an address</td><td>ENI in a subnet, one per task with <code>awsvpc</code></td><td>Task IP exhaustion; ENI limits per instance type</td></tr>
+      <tr><td>Subnet mask + <code>ip route</code></td><td>CIDR block + route table</td><td>Overlapping CIDRs, longest-prefix surprises</td></tr>
+      <tr><td>default gateway</td><td><code>0.0.0.0/0</code> → internet gateway or NAT gateway</td><td>"Public" is a route, not a label</td></tr>
+      <tr><td>conntrack / stateful firewall</td><td>Security group</td><td>Replies are free — that is the stateful part</td></tr>
+      <tr><td>stateless <code>iptables</code> rules evaluated in order</td><td>Network ACL</td><td>Return ports must be allowed explicitly</td></tr>
+      <tr><td><code>/etc/resolv.conf</code> → <code>getaddrinfo()</code></td><td>VPC resolver <code>10.0.0.2</code> → Route 53 Resolver</td><td>A private zone is only visible to associated VPCs</td></tr>
+      <tr><td><code>bind(127.0.0.1)</code> versus <code>bind(0.0.0.0)</code></td><td>Container port mapping on the task ENI</td><td>App listening on loopback → health check refused</td></tr>
+      <tr><td><code>cgroup</code> <code>memory.max</code> + OOM killer</td><td>Task memory hard limit</td><td>Exit code 137, no stack trace, "it just died"</td></tr>
+      <tr><td><code>fork</code>/<code>exec</code> + namespaces + <code>nsenter</code></td><td>ECS Exec into a running task</td><td>Needs a permission, a route and an agent</td></tr>
+      <tr><td><code>systemd</code> <code>ExecStartPre</code></td><td><code>ResourceInitialization</code>: pull image, fetch secrets</td><td>Failure before your first log line exists</td></tr>
+      <tr><td><code>Restart=on-failure</code></td><td>Service desired count + health check + circuit breaker</td><td>Restart loops with no rollback</td></tr>
+      <tr><td>TCP <code>RST</code> versus a dropped SYN</td><td><code>ECONNREFUSED</code> versus <code>ETIMEDOUT</code></td><td>Refused = someone answered; timeout = someone swallowed it</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="the-errors-verbatim">The errors, verbatim</h2>
+  <p>
+    Each card: the string you will actually see, the layer it belongs to, why it happens, and the
+    checks in the order that removes the most possibilities per step.
+  </p>
+
+  <article class="err" id="err-cannotpullcontainererror">
+    <header>
+      <code class="code">CannotPullContainerError</code>
+      <span class="layer">authorization · name resolution · path</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        The agent could not get the image. That is three separate things failing as one message: the
+        <em>name</em> of the registry did not resolve, the <em>path</em> to it did not exist, or the
+        <em>permission</em> to read it was absent. Note the retry count — a stable number means the
+        same failure repeating, not a flaky network.
+      </p>
+      <ol>
+        <li>Does the tag exist? <code>pull image manifest … not found</code> is a typo, not a network problem.</li>
+        <li>Execution role has <code>ecr:GetAuthorizationToken</code>, <code>ecr:BatchGetImage</code>, <code>ecr:GetDownloadUrlForLayer</code>?</li>
+        <li>Can the <em>task</em> reach ECR from a private subnet — NAT gateway, or the <code>ecr.api</code> + <code>ecr.dkr</code> interface endpoints?</li>
+        <li>If you use endpoints, is there a <code>s3</code> gateway endpoint too? Layers are downloaded from S3, so a pull can fetch the manifest and then hang on the layers.</li>
+      </ol>
+      <div class="note-os">
+        <span class="tag">in your OS</span>
+        <p><code>docker pull</code> is one HTTPS request plus a token exchange: DNS, TCP 443, then
+        <code>GET /v2/…</code> with a bearer token. Every failure mode above is one of those four
+        steps. There is no magic in it.</p>
+      </div>
+      <p class="small muted">Explained in <a href="containers.html#the-two-iam-roles">Lesson 4 · the two IAM roles</a> and <a href="terraform.html#5-ecr-one-repository-per-service">Lesson 5 §5</a>.</p>
+    </div>
+  </article>
+
+  <article class="err" id="err-resourceinitializationerror-unable-to-pull-secrets-or-regist">
+    <header>
+      <code class="code">ResourceInitializationError: unable to pull secrets or registry auth</code>
+      <span class="layer">authorization · path · secret</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        This is the error that produces <em>no application logs at all</em>, because the container was
+        never created. Before your image runs, the ECS agent resolves <code>secrets</code> from Secrets
+        Manager or SSM Parameter Store and authenticates to the registry. If either step fails, the
+        task dies in that pre-start stage.
+      </p>
+      <ol>
+        <li>Execution role (not the task role) needs <code>secretsmanager:GetSecretValue</code>, plus <code>kms:Decrypt</code> if the secret uses a customer-managed key.</li>
+        <li>The secret ARN must be in the same Region as the task. A copy-pasted cross-Region ARN fails identically and looks like a permissions bug.</li>
+        <li>Private subnet: is there a path to <code>secretsmanager</code> and <code>ssm</code> endpoints — NAT, or the interface endpoints?</li>
+        <li>Does the secret <em>value</em> match the expected key? A missing JSON key fails at the same stage with the same wrapper.</li>
+      </ol>
+      <div class="note-os">
+        <span class="tag">in your OS</span>
+        <p>This is <code>ExecStartPre=</code> failing. systemd reports the unit as failed; your binary
+        never printed a line. Learning to read "died before main()" as its own category is most of the
+        skill.</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="err" id="err-task-stuck-in-provisioning-no-stop-reason-no-logs">
+    <header>
+      <code class="code">Task stuck in PROVISIONING (no stop reason, no logs)</code>
+      <span class="layer">capacity · placement · addressing</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        Nothing is wrong with the image or the permissions — the scheduler cannot find a node that fits
+        the request. Memory, ENIs, subnet free addresses, and the ASG's maximum size all cause exactly
+        this symptom. The service event log repeats "has started 1 tasks" because each attempt is
+        rejected before it becomes a task.
+      </p>
+      <ol>
+        <li>Requested memory vs <em>registered</em> memory on the nodes: <code>aws ecs describe-container-instances --query 'containerInstances[].remainingResources'</code>. A 2,048 MiB task cannot fit a node that exposes ~1,834 MiB — the case in <code>envrc.uat</code>.</li>
+        <li>ENI limit: <code>awsvpc</code> means one ENI per task. A node whose ENIs are consumed cannot take another task regardless of CPU and memory.</li>
+        <li>Subnet space: each task takes an IP from the subnet. A full <code>/24</code> has 251 usable addresses, shared with everything else in it.</li>
+        <li>Capacity provider: ASG <code>max_size</code> of 0, or no Spot capacity in that AZ, leaves nothing to scale into.</li>
+        <li>Service events name the reason: <code>unable to place a task because no container instance met all of its requirements</code>.</li>
+      </ol>
+      <div class="note-os">
+        <span class="tag">in your OS</span>
+        <p>This is admission control, not a crash. <code>fork()</code> returning <code>ENOMEM</code>
+        never runs your program either. "It never started" and "it started and died" are different
+        failures and want different tools.</p>
+      </div>
+      <p class="small muted">Explained in <a href="foundations.html#fargate-vs-ec2-spot-for-ecs-tasks">Lesson 1 · Fargate vs EC2+Spot</a>.</p>
+    </div>
+  </article>
+
+  <article class="err" id="err-essential-container-in-task-exited-exit-code-137">
+    <header>
+      <code class="code">Essential container in task exited · exit code 137</code>
+      <span class="layer">kernel · cgroup · memory</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        <code>137 = 128 + 9</code>: the process was killed with <code>SIGKILL</code>. In a container
+        that almost always means the cgroup memory limit was exceeded and the kernel's OOM killer chose
+        your process. It is not an application exception, so there is no stack trace to read.
+      </p>
+      <ol>
+        <li>Compare the task's <code>memory</code> with what the runtime actually wants. A JVM with <code>-Xmx2g</code> inside a 2,048 MiB task is already over budget once heap, metaspace, stacks and the runtime are counted.</li>
+        <li><code>aws ecs describe-tasks --query 'tasks[0].containers[0].{exit:exitCode,reason:reason}'</code> — <code>reason</code> often says <code>OutOfMemoryError</code> or <code>memory limit exceeded</code>.</li>
+        <li>Container Insights memory curve: does it climb to the limit and flat-line, or spike once? A climb is a leak; a spike is a request that allocates too much at once.</li>
+        <li>Reserve headroom: <code>memoryReservation</code> for scheduling, hard limit for the kill switch.</li>
+      </ol>
+      <div class="note-os">
+        <span class="tag">in your OS</span>
+        <p><code>memory.max</code> in cgroup v2 and <code>dmesg</code> saying <em>Killed process</em>.
+        The kernel does not care that your code was correct; it enforces a number.</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="err" id="err-exit-code-143-or-1-with-a-clean-stack-trace">
+    <header>
+      <code class="code">Exit code 143 · or 1 with a clean stack trace</code>
+      <span class="layer">signals · application</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        <code>143 = 128 + 15</code>: <code>SIGTERM</code>. Something asked the task to stop — a
+        deployment, a scale-in, a Spot interruption — and it exited politely. Hours spent debugging
+        "random crashes" are usually spent here by mistake.
+      </p>
+      <ol>
+        <li>Check <code>stoppedReason</code> for <code>Scaling activity initiated by…</code> or a deployment ID before assuming a bug.</li>
+        <li>Spot reclaims capacity with a two-minute warning; if the app needs longer to drain a Kafka consumer, that is a real design issue, not a crash.</li>
+        <li>Exit <code>1</code> <em>with</em> logs is your application refusing to start — read the log, not the infrastructure.</li>
+        <li><code>stopTimeout</code> too short turns a graceful SIGTERM into a SIGKILL after 30s by default.</li>
+      </ol>
+      <div class="note-os">
+        <span class="tag">in your OS</span>
+        <p><code>systemctl stop</code> sends SIGTERM, waits, then SIGKILL. Exit <code>143</code> is the
+        system working as designed.</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="err" id="err-503-service-temporarily-unavailable-httpcode-elb-5xx">
+    <header>
+      <code class="code">503 Service Temporarily Unavailable · HTTPCode_ELB_5XX</code>
+      <span class="layer">service health · target group</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        The load balancer answered. That is a strong clue: DNS resolved, TCP was accepted, TLS
+        terminated — the failure is <em>behind</em> the ALB. A 503 here means the ALB had no healthy
+        target to send the request to, or no listener rule matched it.
+      </p>
+      <ol>
+        <li>Split the metric: <code>HTTPCode_ELB_5XX_Count</code> means the ALB generated it; <code>HTTPCode_Target_5XX_Count</code> means your app did. They lead to different teams.</li>
+        <li><code>aws elbv2 describe-target-health --target-group-arn …</code> — is the target <code>unhealthy</code>, <code>draining</code>, or absent entirely?</li>
+        <li>Empty target group: the ECS service registers targets itself; if the service is not <code>steady state</code>, nothing is registered.</li>
+        <li>Listener rules: host header and path patterns. A request to a path no rule matches gets the default action, which may be a fixed 503.</li>
+      </ol>
+      <div class="note-os">
+        <span class="tag">in your OS</span>
+        <p>nginx returning <code>502</code> because its upstream is dead is the same shape of fact:
+        the proxy is fine, therefore look one hop further. Reading <em>who</em> answered is the whole
+        technique.</p>
+      </div>
+      <p class="small muted">Walked through in <a href="recap.html#worked-example-running-tasks-but-users-see-503">Recap · running tasks, users see 503</a>.</p>
+    </div>
+  </article>
+
+  <article class="err" id="err-target-responsecodemismatch-health-checks-failed-with-these-">
+    <header>
+      <code class="code">Target.ResponseCodeMismatch · health checks failed with these codes: [404]</code>
+      <span class="layer">health contract · bind address</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        The ALB reached the task and got an answer, just not an acceptable one. The target is up; the
+        contract between ALB and app is wrong. Two causes dominate: the health check path or port does
+        not match what the app serves, or the app is listening on loopback and nothing outside the
+        container can connect at all.
+      </p>
+      <ol>
+        <li>Health check path/port versus the app's actual route. <code>/health</code> on port 8080 is not <code>/healthz</code> on 9092.</li>
+        <li>Bind address: inside the container, <code>ss -lntp</code> showing <code>127.0.0.1:8080</code> is invisible to the ALB. It must be <code>0.0.0.0:8080</code>.</li>
+        <li>Container port in the task definition must equal the port the app listens on; with <code>awsvpc</code> the host port is the container port.</li>
+        <li>Matcher: health checks pass on 200–399 by default. An app returning 301 on <code>/health</code> fails unless you change the matcher.</li>
+      </ol>
+      <div class="note-os">
+        <span class="tag">in your OS</span>
+        <p><code>ss -lntp</code> and the difference between <code>::</code>, <code>0.0.0.0</code> and
+        <code>127.0.0.1</code> is worth ten minutes of practice. It is the single most common
+        container networking bug, and it is a <code>bind()</code> argument.</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="err" id="err-curl-7-connection-refused-econnrefused">
+    <header>
+      <code class="code">curl: (7) Connection refused · ECONNREFUSED</code>
+      <span class="layer">transport reached · nothing listening</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        A refusal is a <em>successful</em> round trip: the SYN arrived and something answered with RST.
+        That rules out routing and most filtering, and points at the listener. If a security group were
+        the cause you would see a timeout, because security groups drop silently.
+      </p>
+      <ol>
+        <li>Is the process listening on that port, on that interface? Wrong port is the usual answer.</li>
+        <li>Is the service bound to <code>127.0.0.1</code> instead of <code>0.0.0.0</code>?</li>
+        <li>Is the destination the right <em>thing</em>? A stale DNS answer can send you to a different task than the one you are debugging.</li>
+        <li>A NACL with an explicit <code>deny</code> can also produce a reset — check the NACL before declaring the app innocent.</li>
+      </ol>
+      <div class="note-os">
+        <span class="tag">in your OS</span>
+        <p><code>ECONNREFUSED</code> is an <code>errno</code> from the kernel, not from the app. It
+        means the kernel sent RST because no socket was in <code>LISTEN</code> on that 4-tuple.</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="err" id="err-curl-28-operation-timed-out-etimedout">
+    <header>
+      <code class="code">curl: (28) Operation timed out · ETIMEDOUT</code>
+      <span class="layer">routing · filtering · return path</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        The SYN left and nothing came back. Three families: no route to the destination, a rule
+        dropped the packet, or the reply had no way home (asymmetric routing). This is the failure
+        that "the security group is wrong" is <em>sometimes</em> the answer to — but not always, which
+        is why you check in order.
+      </p>
+      <ol>
+        <li>Route table for the <em>sending</em> subnet: does the destination CIDR match something more specific than <code>local</code>?</li>
+        <li>Both sides of a peering need a route. One side is the classic half-done job.</li>
+        <li>VPC Flow Logs: a <code>REJECT</code> record proves a rule dropped it; <em>no record at all</em> proves it never reached the ENI — that is a routing problem, not a filtering one.</li>
+        <li>Return path: if the target replies via a different route (NAT instead of direct), the connection still fails — check both directions.</li>
+        <li>MTU black holes look like this too: small requests succeed, large ones hang.</li>
+      </ol>
+      <div class="note-os">
+        <span class="tag">in your OS</span>
+        <p><code>traceroute</code>, <code>tcpdump -i any port 443</code>, and <code>ss -s</code> show
+        retransmits climbing on a one-way path. A firewall <code>DROP</code> is indistinguishable from
+        a dead host until you count packets on both ends.</p>
+      </div>
+      <p class="small muted">Rules and routes in <a href="routing.html#putting-it-together-reachability-needs-all-three">Lesson 2 · reachability needs all three</a>.</p>
+    </div>
+  </article>
+
+  <article class="err" id="err-getaddrinfo-eai-again-temporary-failure-in-name-resolution">
+    <header>
+      <code class="code">getaddrinfo EAI_AGAIN · Temporary failure in name resolution</code>
+      <span class="layer">name resolution · resolver path</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        The resolver did not answer at all, which is different from NXDOMAIN. In a VPC the resolver is
+        at <code>10.0.0.2</code> — a real address you must be able to reach over UDP 53. A NACL that
+        blocks it, or <code>enableDnsSupport=false</code>, produces exactly this.
+      </p>
+      <ol>
+        <li><code>nslookup</code> against <code>10.0.0.2</code> from inside the task: reachable?</li>
+        <li>NACL: UDP 53 in and out, plus the ephemeral return range.</li>
+        <li>Private zone not resolving: is the zone associated with <em>this</em> VPC?</li>
+        <li><code>NXDOMAIN</code> instead of <code>EAI_AGAIN</code> means the resolver answered — the name itself is wrong.</li>
+      </ol>
+      <div class="note-os">
+        <span class="tag">in your OS</span>
+        <p><code>/etc/resolv.conf</code>, <code>nsswitch.conf</code>, and a UDP packet to port 53.
+        AWS did not invent DNS; it put a resolver at a fixed address inside every VPC and made the
+        private zone visible only where you associate it.</p>
+      </div>
+      <p class="small muted">Resolver chain in <a href="dns.html#hosted-zones-public-and-private">Lesson 3 · hosted zones</a>.</p>
+    </div>
+  </article>
+
+  <article class="err" id="err-accessdenied-on-the-task-role-not-the-execution-role">
+    <header>
+      <code class="code">AccessDenied · on the task role, not the execution role</code>
+      <span class="layer">authorization</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        The app ran and made an AWS call. The string names the identity — read the ARN at the end of
+        the message; it is either <code>…-task-role</code> or <code>…-task-execution-role</code>, and
+        that tells you which policy to edit. Mixing them up is the most common configuration error in
+        this stack.
+      </p>
+      <ol>
+        <li>Execution role = the <em>runtime</em>: pull image, write logs, fetch secrets.</li>
+        <li>Task role = <em>your code</em>: S3, DynamoDB, Kafka, whatever the app calls.</li>
+        <li>Credential caching: the SDK caches the role's credentials, so a policy change can take minutes to take effect — do not "fix" it twice.</li>
+        <li>Explicit <code>Deny</code> in a permissions boundary or SCP outranks any allow.</li>
+      </ol>
+      <p class="small muted">Explained in <a href="containers.html#the-two-iam-roles">Lesson 4 · the two IAM roles</a>.</p>
+    </div>
+  </article>
+
+  <article class="err" id="err-accessdeniedexception-not-authorized-to-perform-ssm-startses">
+    <header>
+      <code class="code">AccessDeniedException: not authorized to perform: ssm:StartSession</code>
+      <span class="layer">authorization · path · agent</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        ECS Exec is on (<code>enable_execute_command = true</code>) but the shell cannot open. The flag
+        only exposes a channel; the permission and the network path are separate. See the callout in
+        <a href="terraform.html#7-the-ecs-service-placement-networking-rolling-deploys">Lesson 5 §7</a>.
+      </p>
+      <ol>
+        <li>Task role needs <code>ssm:StartSession</code> and the three <code>ssmmessages</code> channel actions.</li>
+        <li>Path to <code>ssmmessages</code> endpoints: NAT gateway, or the interface endpoints.</li>
+        <li>SSM agent present on the instance (ECS-optimised AMI ships it).</li>
+        <li><code>TargetNotConnected</code> instead means permissions and agent are fine but the channel cannot form — path or agent.</li>
+      </ol>
+      <div class="note-os">
+        <span class="tag">in your OS</span>
+        <p><code>nsenter --target &lt;pid&gt; --net --pid</code>. ECS Exec is a broker that gets you a
+        shell in another process's namespaces, with an IAM check in front of it.</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="err" id="err-throttlingexception-rate-exceeded">
+    <header>
+      <code class="code">ThrottlingException · Rate exceeded</code>
+      <span class="layer">not a networking failure</span>
+    </header>
+    <div class="body">
+      <p class="why">
+        Worth listing because it is routinely misread as a connectivity issue. The call arrived and was
+        understood — you are simply asking too often, or from too many tasks at once. Retrying harder
+        makes it worse.
+      </p>
+      <ol>
+        <li>Backoff with jitter, not a fixed sleep.</li>
+        <li>Look for a loop: a health endpoint that calls <code>DescribeTasks</code> on every probe is a classic.</li>
+        <li>Cache what rarely changes (secrets, parameter values) instead of fetching per request.</li>
+        <li>Each AWS API has its own quota and its own blast radius — check which one the message names.</li>
+      </ol>
+    </div>
+  </article>
+
+  <h2 id="the-numbers-to-memorise">The numbers to memorise</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Number</th><th>Means</th><th>Where it comes from</th></tr></thead>
+    <tbody>
+      <tr><td><code>137</code></td><td>128 + 9, SIGKILL</td><td>cgroup memory limit or a forced stop</td></tr>
+      <tr><td><code>143</code></td><td>128 + 15, SIGTERM</td><td>deploy, scale-in, Spot reclaim</td></tr>
+      <tr><td><code>1</code></td><td>the app chose to exit</td><td>read its logs, not the platform's</td></tr>
+      <tr><td><code>251</code></td><td>usable IPs in a <code>/24</code></td><td>five reserved per subnet</td></tr>
+      <tr><td><code>10.0.0.2</code></td><td>the VPC resolver</td><td>not a typo, not a gateway</td></tr>
+      <tr><td><code>1024–65535</code></td><td>ephemeral source ports</td><td>what a stateless NACL must allow back</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout ok">
+    <p><strong>Before you change a security group:</strong> say out loud which of the four jobs you
+    believe is failing, and which command proved it. If you cannot name the command, you are guessing
+    — and a guessed rule change usually adds a second bug to the first one.</p>
+  </div>
+
+  <div class="pager">
+    <a href="terraform.html"><small>Back</small>← Lesson 5: Terraform</a>
+    <a class="next" href="recap.html"><small>Next</small>Recap →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="assets/nav.js"></script>
+</body>
+</html>

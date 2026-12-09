@@ -51,7 +51,7 @@
   </div>
 
   <h2 id="hosted-zones-public-and-private">Hosted zones: public and private</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th></th><th>Public hosted zone</th><th>Private hosted zone</th></tr></thead>
     <tbody>
       <tr><td>Answers queries from</td><td>Anywhere on the internet</td><td>Only VPCs associated with it</td></tr>
@@ -59,7 +59,7 @@
       <tr><td>Records point to</td><td>Public addresses, load balancers, CloudFront</td><td>Private addresses inside the VPC</td></tr>
       <tr><td>Visibility</td><td>Worldwide</td><td>Scoped to the associated VPCs</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <div class="callout">
     <p><strong>Associating a private zone with two VPCs shares DNS, not connectivity.</strong> A
@@ -82,7 +82,7 @@
 orders.internal        A         -&gt; 10.20.5.10            (private zone)</code></pre>
 
   <h2 id="routing-policies-briefly">Routing policies, briefly</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Policy</th><th>Behaviour</th><th>When it helps</th></tr></thead>
     <tbody>
       <tr><td>Simple</td><td>One record, one answer</td><td>A single destination</td></tr>
@@ -91,7 +91,7 @@ orders.internal        A         -&gt; 10.20.5.10            (private zone)</cod
       <tr><td>Failover</td><td>Switches to a backup on a health check failure</td><td>Disaster recovery</td></tr>
       <tr><td>Geolocation</td><td>Routes by where the user is</td><td>Regional content or compliance</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <h2 id="ecs-service-discovery-the-private-zone-you-get-for-free">ECS Service Discovery: the private zone you get for free</h2>
   <p>

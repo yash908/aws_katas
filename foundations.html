@@ -24,7 +24,7 @@
     logically.
   </p>
 
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Scope</th><th>What it is</th><th>In the eldia-axis example</th></tr></thead>
     <tbody>
       <tr><td><strong>Region</strong></td><td>A separate geographic cluster of data centers</td><td><code>ap-south-1</code> (Mumbai)</td></tr>
@@ -32,7 +32,7 @@
       <tr><td><strong>VPC</strong></td><td>Your own private network inside one Region</td><td>CIDR <code>10.0.0.0/16</code></td></tr>
       <tr><td><strong>Subnet</strong></td><td>A slice of the VPC's address range, in exactly one AZ</td><td><code>10.0.11.0/24</code>, <code>10.0.12.0/24</code></td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <div class="callout">
     <p>A subnet cannot span two Availability Zones. That is why highly available designs create
@@ -54,7 +54,7 @@
     <code>/16</code> says how many leading bits are fixed; the rest are free to assign.
   </p>
 
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>CIDR</th><th>Fixed bits</th><th>Size</th><th>Typical use</th></tr></thead>
     <tbody>
       <tr><td><code>/16</code></td><td>16</td><td>65,536 addresses</td><td>One VPC</td></tr>
@@ -62,7 +62,7 @@
       <tr><td><code>/24</code></td><td>24</td><td>256 addresses</td><td>One subnet</td></tr>
       <tr><td><code>/28</code></td><td>28</td><td>16 addresses</td><td>Small dedicated subnet</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <p>
     Each step you add to the prefix halves the size: <code>/16</code> → <code>/17</code> halves,
@@ -135,7 +135,7 @@
   </div>
 
   <h3 id="private-ip-public-ip-elastic-ip-nat-eip">Private IP, public IP, Elastic IP, NAT EIP</h3>
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Address kind</th><th>What it means</th></tr></thead>
     <tbody>
       <tr><td><strong>Private IP</strong></td><td>An address inside the VPC range, such as <code>10.0.11.24</code>. Every instance and task has one.</td></tr>
@@ -143,7 +143,7 @@
       <tr><td><strong>Elastic IP</strong></td><td>A static public address you own and can reassign. Used for NAT gateways and fixed entry points.</td></tr>
       <tr><td><strong>NAT EIP</strong></td><td>The Elastic IP on a NAT gateway. Traffic from private subnets appears to the internet to come from this address.</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <div class="callout">
     <p><strong>Why a public IP alone is not enough.</strong> The route table also has to send

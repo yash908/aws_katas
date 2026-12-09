@@ -18,7 +18,7 @@
   </p>
 
   <h2 id="the-mental-model-one-more-time">The mental model, one more time</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Job</th><th>Who does it</th><th>Question</th><th>Failure looks like</th></tr></thead>
     <tbody>
       <tr><td>Name resolution</td><td>Route 53 / Service Discovery</td><td>What address is this name?</td><td><code>NXDOMAIN</code></td></tr>
@@ -26,7 +26,7 @@
       <tr><td>Filtering</td><td>Security groups / NACLs</td><td>Is it allowed?</td><td>Timeout or refused</td></tr>
       <tr><td>Authorization</td><td>IAM roles</td><td>May this identity do this?</td><td><code>AccessDenied</code></td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <h2 id="the-running-example-end-to-end">The running example, end to end</h2>
   <div class="card">

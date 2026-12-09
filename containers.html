@@ -19,7 +19,7 @@
   </p>
 
   <h2 id="the-pieces">The pieces</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Thing</th><th>What it is</th><th>In eldia-axis</th></tr></thead>
     <tbody>
       <tr><td><strong>Image</strong></td><td>Your application plus its dependencies, packaged</td><td>Built by CI, pushed to ECR</td></tr>
@@ -29,7 +29,7 @@
       <tr><td><strong>Capacity provider</strong></td><td>Supplies the compute tasks run on</td><td>EC2 Auto Scaling groups, Spot</td></tr>
       <tr><td><strong>CloudWatch</strong></td><td>Logs, metrics, and alarms</td><td>Cluster insights and application logs</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <h2 id="ecr-storing-the-image">ECR: storing the image</h2>
   <p>
@@ -101,14 +101,14 @@ docker push ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/setu-eldia-axis_uat_api:1.0
     the image" or "the app got AccessDenied".
   </p>
 
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th></th><th>Execution role</th><th>Task role</th></tr></thead>
     <tbody>
       <tr><td>Used by</td><td>The ECS agent / container runtime</td><td>Your application code</td></tr>
       <tr><td>Purpose</td><td>Pull images, write logs, fetch secrets</td><td>Call AWS APIs the app needs</td></tr>
       <tr><td>Typical permissions</td><td><code>ecr:GetAuthorizationToken</code>, <code>ecr:BatchGetImage</code>, <code>ecr:GetDownloadUrlForLayer</code>, <code>logs:CreateLogStream</code>, <code>logs:PutLogEvents</code></td><td>Application specific, e.g. S3 or DynamoDB actions</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <div class="callout ok">
     <p><strong>Permission is only half of it.</strong> To pull an image the task needs the
@@ -122,7 +122,7 @@ docker push ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/setu-eldia-axis_uat_api:1.0
     CloudWatch collects two kinds of signal. Logs come from your application; metrics come from
     AWS services and from the container runtime.
   </p>
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Signal</th><th>Where it comes from</th><th>Use it for</th></tr></thead>
     <tbody>
       <tr><td>Application logs</td><td>The <code>awslogs</code> log driver, from stdout/stderr</td><td>Errors, request traces, stack traces</td></tr>
@@ -130,7 +130,7 @@ docker push ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/setu-eldia-axis_uat_api:1.0
       <tr><td>Load balancer metrics</td><td><code>AWS/ApplicationELB</code></td><td>5XX counts, latency, healthy hosts</td></tr>
       <tr><td>Alarms</td><td>Thresholds on any metric</td><td>Paging on 5XX spikes or unhealthy targets</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <p>
     The eldia-axis environment file already defines alarm thresholds such as

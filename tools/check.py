@@ -37,11 +37,14 @@ def read(name):
 
 
 def nav_pages():
+    """Every page the nav links to: the primary row (PAGES) and the Reference menu (MORE)."""
     src = read("assets/nav.js")
-    block = re.search(r"var PAGES = \[(.*?)\];", src, re.S)
-    if not block:
-        return []
-    return re.findall(r'href:\s*"([^"]+)"', block.group(1))
+    found = []
+    for var in ("PAGES", "MORE"):
+        block = re.search(r"var %s = \[(.*?)\];" % var, src, re.S)
+        if block:
+            found += re.findall(r'href:\s*"([^"]+)"', block.group(1))
+    return found
 
 
 def main(quiet=False):
@@ -98,14 +101,14 @@ def main(quiet=False):
 
     nav = nav_pages()
     if not nav:
-        problems.append("assets/nav.js: could not parse PAGES")
+        problems.append("assets/nav.js: could not parse PAGES/MORE")
     else:
         for n in nav:
             if n not in all_pages:
-                problems.append(f"assets/nav.js: PAGES lists {n} which does not exist")
+                problems.append(f"assets/nav.js: nav lists {n} which does not exist")
         for p in all_pages:
             if p not in nav:
-                problems.append(f"{p}: exists but is not in assets/nav.js PAGES (unreachable)")
+                problems.append(f"{p}: exists but is not linked from assets/nav.js (unreachable)")
 
     if problems:
         for p in problems:

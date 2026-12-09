@@ -30,7 +30,7 @@
     completely separate. Keep them apart and most failures explain themselves.
   </p>
 
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Job</th><th>Who does it</th><th>Question it answers</th></tr></thead>
     <tbody>
       <tr><td><strong>Name resolution</strong></td><td>Route&nbsp;53, ECS Service Discovery</td><td>What address belongs to this name?</td></tr>
@@ -38,7 +38,7 @@
       <tr><td><strong>Filtering</strong></td><td>Security groups, network ACLs</td><td>Is this traffic allowed?</td></tr>
       <tr><td><strong>Authorization</strong></td><td>IAM roles</td><td>May this identity call this AWS API?</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <div class="callout">
     <p><strong>The pattern behind most outages:</strong> a name resolves fine, but there is no
@@ -133,6 +133,12 @@
     <p><strong>How to use this site:</strong> read Lessons 1–4 in order for the concepts, then
     Lesson 5 to see the same ideas in the eldia-axis Terraform, then Lesson 6 to test yourself
     by breaking the architecture on purpose. Finish with the <a href="recap.html">recap</a>.</p>
+  </div>
+
+  <div class="callout">
+    <p><strong>When something is broken now, skip to <a href="diagnostics.html">Error diagnostics</a>.</strong>
+    It is the lookup table: the exact strings ECS, the kernel and the load balancer produce, which of
+    the four jobs each one belongs to, and the order to check things in.</p>
   </div>
 
   <div class="pager">

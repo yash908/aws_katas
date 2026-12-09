@@ -25,7 +25,7 @@
     table picks the most specific matching route.
   </p>
 
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Destination</th><th>Next hop / target</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>10.0.0.0/16</code></td><td>local</td><td>Anything inside the VPC is delivered directly. This route always exists and cannot be removed.</td></tr>
@@ -35,7 +35,7 @@
       <tr><td><code>10.20.0.0/16</code></td><td>Transit Gateway</td><td>Traffic toward many VPCs through a hub.</td></tr>
       <tr><td><code>pl-xxxx</code></td><td>VPC endpoint (gateway)</td><td>Sends traffic for a service's prefix list to a private endpoint, keeping it off the internet.</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <div class="callout">
     <p><strong>Most specific route wins.</strong> If the table has both <code>0.0.0.0/0 → IGW</code>
@@ -60,7 +60,7 @@
   </div>
 
   <h3 id="vpc-peering-vs-transit-gateway">VPC peering vs Transit Gateway</h3>
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th></th><th>VPC peering</th><th>Transit Gateway</th></tr></thead>
     <tbody>
       <tr><td>Connects</td><td>Two VPCs (or a VPC and an account)</td><td>A hub for many VPCs and on-premises networks</td></tr>
@@ -68,7 +68,7 @@
       <tr><td>Route needed on</td><td>Both VPCs, each pointing at the other's CIDR</td><td>Each attachment, plus route tables on the hub</td></tr>
       <tr><td>Good for</td><td>A small, fixed set of VPCs</td><td>Growth, centralised egress, segmentation, inspection</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <div class="callout warn">
     <p><strong>Peering never shares the internet.</strong> If VPC&nbsp;A is peered to VPC&nbsp;B,
@@ -81,7 +81,7 @@
     These are the two firewalls in AWS, and they work differently in a way that trips people up.
   </p>
 
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th></th><th>Security group</th><th>Network ACL</th></tr></thead>
     <tbody>
       <tr><td>Attaches to</td><td>A network interface (load balancer, instance, task ENI)</td><td>A subnet</td></tr>
@@ -90,7 +90,7 @@
       <tr><td>Default</td><td>Denies all inbound, allows all outbound</td><td>Allows all, until you add restrictive rules</td></tr>
       <tr><td>Referencing</td><td>Can reference another security group as a source</td><td>Works on CIDR ranges only</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <div class="callout ok">
     <p><strong>The pattern worth copying:</strong> allow the load balancer's security group as

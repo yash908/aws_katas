@@ -1,4 +1,6 @@
-/* Shared nav + quiz helper. No external requests. */
+/* Shared nav, quiz engine and offline search.
+   No external requests: the search corpus is a plain JS file, so this works
+   from file:// as well as from a server. */
 (function () {
   var PAGES = [
     { href: "index.html", label: "Start" },
@@ -11,6 +13,13 @@
     { href: "recap.html", label: "Recap" }
   ];
 
+  /* Reference material: everything that is looked up, not read in order. */
+  var MORE = [
+    { href: "diagnostics.html", label: "Error diagnostics" }
+  ];
+
+  var STORE_KEY = "afg.v2.";
+
   function currentPage() {
     var p = window.location.pathname.split("/").pop();
     return p && p.length ? p : "index.html";
@@ -21,43 +30,273 @@
     if (!host) return;
     var here = currentPage();
     var html = '<a class="brand" href="index.html">AWS <span>Field Guide</span></a>';
-    for (var i = 0; i < PAGES.length; i++) {
-      var p = PAGES[i];
-      var cls = p.href === here ? "link active" : "link";
+    var i, p, cls;
+
+    for (i = 0; i < PAGES.length; i++) {
+      p = PAGES[i];
+      cls = p.href === here ? "link active" : "link";
       html += '<a class="' + cls + '" href="' + p.href + '">' + p.label + "</a>";
     }
+
+    var more = "";
+    for (i = 0; i < MORE.length; i++) {
+      p = MORE[i];
+      cls = p.href === here ? ' style="color:var(--ink);background:var(--panel-2)"' : "";
+      more += '<a href="' + p.href + '"' + cls + ">" + p.label + "</a>";
+    }
+    html += '<details class="nav-more"><summary>Reference ▾</summary>' +
+            '<div class="menu">' + more + "</div></details>";
+    html += '<button class="search-btn" type="button" aria-label="Search the guide">' +
+            "Search <kbd>⌘K</kbd></button>";
     host.innerHTML = html;
+
+    /* close the menu on outside click / Escape */
+    var det = host.querySelector(".nav-more");
+    document.addEventListener("click", function (e) {
+      if (det && det.open && !det.contains(e.target)) det.open = false;
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && det) det.open = false;
+    });
+    host.querySelector(".search-btn").addEventListener("click", openSearch);
+    document.addEventListener("keydown", function (e) {
+      var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "").toUpperCase());
+      if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === "k") {
+        e.preventDefault(); openSearch();
+      } else if (e.key === "/" && !typing) {
+        e.preventDefault(); openSearch();
+      }
+    });
   }
 
-  /* Quiz: expects .quiz[data-answer="1"] with button.opts > button children. */
-  function wireQuizzes() {
-    var quizzes = document.querySelectorAll(".quiz");
-    for (var i = 0; i < quizzes.length; i++) {
-      (function (quiz) {
-        var answer = parseInt(quiz.getAttribute("data-answer"), 10);
-        var buttons = quiz.querySelectorAll(".opts button");
-        var explain = quiz.querySelector(".explain");
-        for (var b = 0; b < buttons.length; b++) {
-          buttons[b].addEventListener("click", function () {
-            if (quiz.getAttribute("data-done") === "1") return;
-            quiz.setAttribute("data-done", "1");
-            for (var k = 0; k < buttons.length; k++) {
-              buttons[k].disabled = true;
-              if (k === answer) buttons[k].classList.add("correct");
-            }
-            if (parseInt(this.getAttribute("data-index"), 10) !== answer) {
-              this.classList.add("wrong");
-            }
-            if (explain) explain.classList.add("show");
-          });
-          buttons[b].setAttribute("data-index", String(b));
-        }
-      })(quizzes[i]);
+  /* ------------------------------------------------------------------ quiz */
+  /* Markup: .card.quiz[data-answer="n"] > p.q, .opts > button…, p.explain
+     Behaviour: wrong answers can be retried; a correct answer locks the card.
+     Progress is per page in localStorage, so a reload keeps what you solved. */
+
+  var announcer;
+
+  function announce(msg) {
+    if (!announcer) {
+      announcer = document.createElement("p");
+      announcer.className = "sr-only";
+      announcer.setAttribute("role", "status");
+      announcer.setAttribute("aria-live", "polite");
+      document.body.appendChild(announcer);
     }
+    announcer.textContent = msg;
+  }
+
+  function store() {
+    try {
+      return JSON.parse(localStorage.getItem(STORE_KEY + currentPage()) || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function save(obj) {
+    try { localStorage.setItem(STORE_KEY + currentPage(), JSON.stringify(obj)); } catch (e) {}
+  }
+
+  function wireQuizzes() {
+    var quizzes = Array.prototype.slice.call(document.querySelectorAll(".quiz"));
+    if (!quizzes.length) return;
+
+    var saved = store();
+    var bar = document.createElement("div");
+    bar.className = "quiz-score";
+    bar.innerHTML = '<span class="label"></span><span class="bar"><i></i></span>' +
+                    '<button type="button" class="reset">reset</button>';
+    quizzes[0].parentNode.insertBefore(bar, quizzes[0]);
+
+    function progress() {
+      var done = quizzes.filter(function (q) { return q.getAttribute("data-done") === "1"; });
+      var first = done.filter(function (q) { return q.getAttribute("data-first") === "1"; });
+      return { done: done.length, first: first.length, total: quizzes.length };
+    }
+
+    function paint() {
+      var p = progress();
+      var pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
+      bar.querySelector(".label").textContent =
+        p.done + " of " + p.total + " solved" +
+        (p.done ? " · " + p.first + " first try" : "");
+      bar.querySelector("i").style.width = pct + "%";
+      save({
+        done: quizzes.map(function (q) { return q.getAttribute("data-done") === "1" ? 1 : 0; }),
+        first: quizzes.map(function (q) { return q.getAttribute("data-first") === "1" ? 1 : 0; })
+      });
+    }
+
+    quizzes.forEach(function (quiz, qi) {
+      var answer = parseInt(quiz.getAttribute("data-answer"), 10);
+      var buttons = quiz.querySelectorAll(".opts button");
+      var explain = quiz.querySelector(".explain");
+      var attempted = false;
+
+      function lock() {
+        quiz.setAttribute("data-done", "1");
+        for (var k = 0; k < buttons.length; k++) {
+          buttons[k].disabled = true;
+          if (k === answer) buttons[k].classList.add("correct");
+        }
+        if (explain) explain.classList.add("show");
+      }
+
+      for (var b = 0; b < buttons.length; b++) {
+        (function (btn, idx) {
+          btn.addEventListener("click", function () {
+            if (quiz.getAttribute("data-done") === "1") return;
+            if (idx === answer) {
+              if (!attempted) quiz.setAttribute("data-first", "1");
+              lock();
+              announce("Correct. " + (explain ? explain.textContent.trim() : ""));
+            } else {
+              attempted = true;
+              btn.classList.add("wrong");
+              btn.disabled = true;
+              if (explain) explain.classList.add("show");
+              announce("Not this one. Read the explanation, then try another answer.");
+            }
+            paint();
+          });
+        })(buttons[b], b);
+      }
+
+      /* restore a solved card */
+      if (saved.done && saved.done[qi] === 1) {
+        lock();
+        if (saved.first && saved.first[qi] === 1) quiz.setAttribute("data-first", "1");
+      }
+    });
+
+    bar.querySelector(".reset").addEventListener("click", function () {
+      try { localStorage.removeItem(STORE_KEY + currentPage()); } catch (e) {}
+      location.reload();
+    });
+
+    paint();
+  }
+
+  /* ---------------------------------------------------------------- search */
+
+  var modal = null, corpus = null, waiting = null, selection = 0, resultsEl, inputEl;
+
+  function loadCorpus(cb) {
+    if (corpus) return cb();
+    waiting = waiting || [];
+    waiting.push(cb);
+    if (waiting.length > 1) return;
+    var s = document.createElement("script");
+    s.src = "assets/search-data.js";
+    s.onload = function () {
+      corpus = window.AFG_SEARCH || [];
+      waiting.forEach(function (fn) { fn(); });
+      waiting = [];
+    };
+    s.onerror = function () {
+      corpus = [];
+      waiting.forEach(function (fn) { fn(); });
+      waiting = [];
+    };
+    document.head.appendChild(s);
+  }
+
+  function buildModal() {
+    modal = document.createElement("div");
+    modal.className = "search-modal";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.innerHTML =
+      '<div class="search-panel">' +
+      '<input class="search-input" type="search" placeholder="Search lessons, errors, terms…" ' +
+      'aria-label="Search the guide" autocomplete="off" spellcheck="false">' +
+      '<div class="search-results"></div></div>';
+    document.body.appendChild(modal);
+    inputEl = modal.querySelector(".search-input");
+    resultsEl = modal.querySelector(".search-results");
+
+    modal.addEventListener("click", function (e) {
+      if (e.target === modal) closeSearch();
+    });
+    inputEl.addEventListener("input", function () { selection = 0; render(inputEl.value); });
+    inputEl.addEventListener("keydown", function (e) {
+      var rows = resultsEl.querySelectorAll("a");
+      if (e.key === "ArrowDown") { e.preventDefault(); selection = Math.min(selection + 1, rows.length - 1); mark(rows); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); selection = Math.max(selection - 1, 0); mark(rows); }
+      else if (e.key === "Enter" && rows[selection]) { e.preventDefault(); location.href = rows[selection].getAttribute("href"); }
+      else if (e.key === "Escape") { closeSearch(); }
+    });
+  }
+
+  function mark(rows) {
+    for (var i = 0; i < rows.length; i++) rows[i].classList.toggle("sel", i === selection);
+    if (rows[selection]) rows[selection].scrollIntoView({ block: "nearest" });
+  }
+
+  function search(query) {
+    var terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return corpus.slice(0, 8);
+    var scored = [];
+    for (var i = 0; i < corpus.length; i++) {
+      var item = corpus[i];
+      var hay = (item.h + " " + item.t + " " + item.p).toLowerCase();
+      var score = 0, ok = true;
+      for (var t = 0; t < terms.length; t++) {
+        var at = hay.indexOf(terms[t]);
+        if (at === -1) { ok = false; break; }
+        score += (item.h.toLowerCase().indexOf(terms[t]) !== -1) ? 12 : 2;
+      }
+      if (!ok) continue;
+      score -= Math.min(8, Math.floor(hay.length / 400));
+      scored.push([score, item]);
+    }
+    scored.sort(function (a, b) { return b[0] - a[0]; });
+    return scored.slice(0, 20).map(function (x) { return x[1]; });
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  function render(query) {
+    var hits = search(query);
+    if (!hits.length) {
+      resultsEl.innerHTML = '<div class="none">No match. Try a term from a table, an error string, or a file name like <code>sg.tf</code>.</div>';
+      return;
+    }
+    var html = "";
+    for (var i = 0; i < hits.length; i++) {
+      var h = hits[i];
+      html += '<a href="' + esc(h.p) + "#" + esc(h.id) + '"' + (i === 0 ? ' class="sel"' : "") + ">" +
+              '<span class="where">' + esc(h.title) + "</span>" +
+              esc(h.h) + '<span class="snip">' + esc(h.s) + "</span></a>";
+    }
+    resultsEl.innerHTML = html;
+    selection = 0;
+  }
+
+  function openSearch() {
+    if (!modal) buildModal();
+    loadCorpus(function () {
+      modal.classList.add("open");
+      inputEl.value = "";
+      render("");
+      inputEl.focus();
+    });
+  }
+
+  function closeSearch() {
+    if (modal) modal.classList.remove("open");
   }
 
   document.addEventListener("DOMContentLoaded", function () {
     buildNav();
     wireQuizzes();
+    /* deep link: page#search opens the search panel (and is testable) */
+    if (location.hash === "#search") openSearch();
   });
 })();
