@@ -56,6 +56,8 @@
   }
 
   function renderBar() {
+    var mac = /Mac|iPhone|iPad/.test(navigator.platform || "");
+    var key = mac ? "⌘K" : "Ctrl K";
     return '<div class="bar-in">' +
       '<a class="brand" href="' + ROOT + 'index.html"><span class="brand-mark" aria-hidden="true"></span>' +
       'AWS <span class="brand-2">Field Guide</span></a>' +
@@ -65,7 +67,7 @@
       barLink("reference/diagnostics.html", "Reference", "reference/") +
       "</nav>" +
       '<div class="bar-tools">' +
-      '<button class="search-btn" type="button" aria-label="Search the guide">Search <kbd>⌘K</kbd></button>' +
+      '<button class="search-btn" type="button" aria-label="Search the guide">Search <kbd>' + key + '</kbd></button>' +
       '<button class="theme-btn" type="button" id="theme-toggle"></button>' +
       "</div></div>";
   }
