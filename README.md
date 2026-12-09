@@ -30,6 +30,12 @@ it, and turning Pages on **publishes the content publicly** regardless of the re
 
 ## What's inside
 
+## Look and feel
+
+Paper-and-ink theme: warm paper, JetBrains Mono throughout (vendored in `assets/fonts/`, OFL 1.1, so
+the page still works offline), thin ink rules, and a hard offset shadow on anything pressable. Colour
+carries meaning only — green allowed, orange caution, rose blocked.
+
 ## The course
 
 Eight units, 48 steps, one idea per step. `assets/course-data.js` holds the order; the syllabus at

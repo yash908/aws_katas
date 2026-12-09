@@ -265,9 +265,11 @@
     var html = "";
     if (resume) {
       html += '<div class="course-resume">' +
-        '<a class="btn" href="' + esc(resume.page) + "#" + esc(resume.stepId) + '">Continue: ' +
-        esc(resume.unitLabel) + " · " + esc(resume.title) + "</a>" +
-        '<span class="small muted">' + p.done + " of " + p.total + " steps done · " + p.pct + "%</span>" +
+        '<a class="course-cta" href="' + esc(resume.page) + "#" + esc(resume.stepId) + '">' +
+        '<span class="course-cta-k">Continue · ' + esc(resume.unitLabel) + "</span>" +
+        '<span class="course-cta-t">' + esc(resume.title) + "</span></a>" +
+        '<span class="course-cta-meta">' + p.done + " of " + p.total + " steps done · " + p.pct + "%" +
+        '<span class="course-cta-bar"><i style="width:' + p.pct + '%"></i></span></span>' +
         "</div>";
     } else {
       html += '<div class="course-resume"><span class="small muted">Course complete — ' +

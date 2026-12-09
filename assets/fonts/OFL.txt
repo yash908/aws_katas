@@ -1,0 +1,6 @@
+JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors.
+Licensed under the SIL Open Font License, Version 1.1.
+Full licence: https://openfontlicense.org/open-font-license-official-text/
+
+Vendored here as a single latin-subset variable woff2 so the guide keeps
+working offline (file://) with no network requests.
