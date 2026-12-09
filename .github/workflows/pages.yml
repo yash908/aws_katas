@@ -1,0 +1,75 @@
+name: pages
+
+# Publishes the site to GitHub Pages.
+#
+# One-time setup, in the repository on github.com:
+#   Settings → Pages → Build and deployment → Source: "GitHub Actions"
+# Nothing else: there is no build step and no branch to maintain.
+#
+# The site is served at https://<owner>.github.io/aws_katas/ and every link in
+# the pages is relative, so the sub-path works without rewriting anything.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # A broken link or a stale search corpus must not reach the public site.
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: JavaScript parses
+        run: for f in assets/*.js; do node --check "$f"; done
+
+      - name: Generated corpus and manifest are up to date
+        run: |
+          python3 tools/build_search_index.py
+          git diff --exit-code assets/search-data.js index.json
+
+      - name: Links, heading ids, quiz indices, nav coverage
+        run: python3 tools/check.py
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write      # create a deployment
+      id-token: write   # prove the deployment came from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Publish only what a reader needs: no tools/, no .github/, no .git, no
+      # README. Keeping the artifact to the site itself also means an accidental
+      # change to tooling can never leak into the public copy.
+      - name: Assemble the site
+        run: |
+          mkdir -p _site
+          cp -R ./*.html assets index.json _site/
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

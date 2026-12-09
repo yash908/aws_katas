@@ -12,6 +12,22 @@ open index.html                      # macOS, straight from disk
 python3 -m http.server 8765          # http://localhost:8765
 ```
 
+## Hosted copy
+
+`.github/workflows/pages.yml` publishes the site to GitHub Pages on every push to `main`, after the
+same checks CI runs. One-time setup in the repository: **Settings → Pages → Build and deployment →
+Source: GitHub Actions**.
+
+```
+https://<owner>.github.io/aws_katas/
+```
+
+Every link in the pages is relative, so the sub-path works without any rewriting. The published
+artifact contains only the `.html` pages, `assets/` and `index.json` — not `tools/`, not this README.
+
+Two things to know before enabling it: on a **private** repository, Pages requires a plan that allows
+it, and turning Pages on **publishes the content publicly** regardless of the repository's visibility.
+
 ## What's inside
 
 | # | Page | What it covers |
