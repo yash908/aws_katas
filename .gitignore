@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+
+# editors
+.idea/
+.vscode/
+*.swp
+
+# local serving / scratch
+*.log
+.venv/
+node_modules/

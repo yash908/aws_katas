@@ -11,7 +11,7 @@
 
 <main>
   <div class="crumbs">AWS Field Guide</div>
-  <h1>How AWS actually works, from the wire up</h1>
+  <h1 id="how-aws-actually-works-from-the-wire-up">How AWS actually works, from the wire up</h1>
   <p class="lede">
     A guided, offline course on VPCs, subnets, IP addressing, routing, Route&nbsp;53,
     VPC-to-VPC networking, ECS, ECR, CloudWatch, and Terraform — then the same ideas
@@ -19,12 +19,12 @@
   </p>
 
   <div class="grid three">
-    <div class="tile"><div class="num">8 LESSONS</div><h3>Guided path</h3><p>Read in order, or jump to the topic you need.</p></div>
-    <div class="tile"><div class="num">INTERACTIVE</div><h3>Packet simulator</h3><p>Break a route, DNS record, or security rule and watch traffic fail at the right layer.</p></div>
-    <div class="tile"><div class="num">REAL TF</div><h3>Annotated Terraform</h3><p>Line-by-line commentary on the actual <code>deployment/ecs</code> files, values genericized.</p></div>
+    <div class="tile"><div class="num">6 LESSONS + RECAP</div><h3 id="guided-path">Guided path</h3><p>Read in order, or jump to the topic you need.</p></div>
+    <div class="tile"><div class="num">INTERACTIVE</div><h3 id="packet-simulator">Packet simulator</h3><p>Break a route, DNS record, or security rule and watch traffic fail at the right layer.</p></div>
+    <div class="tile"><div class="num">REAL TF</div><h3 id="annotated-terraform">Annotated Terraform</h3><p>Line-by-line commentary on the actual <code>deployment/ecs</code> files, values genericized.</p></div>
   </div>
 
-  <h2>The mental model: four different jobs</h2>
+  <h2 id="the-mental-model-four-different-jobs">The mental model: four different jobs</h2>
   <p>
     Most AWS networking confusion comes from mixing up four jobs that look similar but are
     completely separate. Keep them apart and most failures explain themselves.
@@ -46,7 +46,7 @@
     task's role lacks permission for the API call. Each lesson isolates one of these layers.</p>
   </div>
 
-  <h2>The running example</h2>
+  <h2 id="the-running-example">The running example</h2>
   <p>
     Every lesson builds one architecture. This is the shape of it — a public entry point, an
     ECS service in private subnets, an image in ECR, logs in CloudWatch, and a private call
@@ -54,7 +54,7 @@
   </p>
 
   <div class="card">
-    <svg class="topology" viewBox="0 0 900 300" role="img" aria-label="Architecture overview: client to Route 53 to load balancer to ECS tasks, plus ECR, CloudWatch and a peered VPC">
+    <svg class="topology" viewBox="0 0 900 300" role="img" aria-label="Architecture overview: client to Route 53 to load balancer to ECS tasks, plus ECR and CloudWatch, and a second VPC drawn for the routing lesson">
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
@@ -94,30 +94,37 @@
     <p class="small muted">Client → Route&nbsp;53 → load balancer → ECS tasks, with image pulls from ECR and telemetry to CloudWatch. The second VPC appears in the routing and simulator lessons.</p>
   </div>
 
-  <h2>Lessons</h2>
+  <div class="callout warn">
+    <p><strong>The second VPC is drawn, not connected.</strong> Both <code>envrc</code> files set
+    <code>provision_vpc_peering = "no"</code>, so the peering resource's <code>count</code> is zero and
+    that path does not exist in UAT or prod today. Lesson 2 explains how the routing would work,
+    Lesson 5 shows the disabled block, and nothing else here depends on the peering being live.</p>
+  </div>
+
+  <h2 id="lessons">Lessons</h2>
   <div class="grid two">
     <a class="tile" href="foundations.html">
-      <div class="num">01</div><h3>VPCs, subnets, and IP addresses</h3>
+      <div class="num">01</div><h3 id="vpcs-subnets-and-ip-addresses">VPCs, subnets, and IP addresses</h3>
       <p>Regions, Availability Zones, CIDR math, why subnets get slashed the way they do, reserved addresses, and how a resource actually receives an IP.</p>
     </a>
     <a class="tile" href="routing.html">
-      <div class="num">02</div><h3>Routing and security</h3>
+      <div class="num">02</div><h3 id="routing-and-security">Routing and security</h3>
       <p>Route tables, internet gateways, NAT, peering routes, Transit Gateway, plus security groups vs network ACLs.</p>
     </a>
     <a class="tile" href="dns.html">
-      <div class="num">03</div><h3>Route 53 and service discovery</h3>
+      <div class="num">03</div><h3 id="route-53-and-service-discovery">Route 53 and service discovery</h3>
       <p>Public vs private hosted zones, alias records, and why DNS resolving is not the same as traffic arriving.</p>
     </a>
     <a class="tile" href="containers.html">
-      <div class="num">04</div><h3>ECR, ECS, and CloudWatch</h3>
+      <div class="num">04</div><h3 id="ecr-ecs-and-cloudwatch">ECR, ECS, and CloudWatch</h3>
       <p>Images, task definitions, execution vs task roles, capacity providers, logs, and alarms.</p>
     </a>
     <a class="tile" href="terraform.html">
-      <div class="num">05</div><h3>Terraform, annotated</h3>
+      <div class="num">05</div><h3 id="terraform-annotated">Terraform, annotated</h3>
       <p>Your real <code>deployment/ecs</code> files read line by line and tied back to the diagrams.</p>
     </a>
     <a class="tile" href="simulator.html">
-      <div class="num">06</div><h3>Packet simulator</h3>
+      <div class="num">06</div><h3 id="packet-simulator-2">Packet simulator</h3>
       <p>A rule is broken somewhere in the path. Follow the packet and find which layer stopped it.</p>
     </a>
   </div>

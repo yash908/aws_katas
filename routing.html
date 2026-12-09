@@ -11,14 +11,14 @@
 
 <main>
   <div class="crumbs">Lesson 02</div>
-  <h1>Routing and security: how packets move and what stops them</h1>
+  <h1 id="routing-and-security-how-packets-move-and-what-stops-them">Routing and security: how packets move and what stops them</h1>
   <p class="lede">
     A route table decides where a packet goes. Security groups and network ACLs decide whether
     it is allowed. They are independent, and a failure in either looks almost the same from
     the outside — a timeout.
   </p>
 
-  <h2>Route tables</h2>
+  <h2 id="route-tables">Route tables</h2>
   <p>
     Every subnet is associated with exactly one route table. The table is a list of
     destination-and-next-hop pairs. When a packet leaves a resource, the sending subnet's route
@@ -44,22 +44,22 @@
     internet routing.</p>
   </div>
 
-  <h3>Internet gateway vs NAT gateway</h3>
+  <h3 id="internet-gateway-vs-nat-gateway">Internet gateway vs NAT gateway</h3>
   <div class="grid two">
     <div class="card">
-      <h3>Internet gateway</h3>
+      <h3 id="internet-gateway">Internet gateway</h3>
       <p class="small">Attached once to the VPC. A subnet's route table sends <code>0.0.0.0/0</code>
       to it. Resources need a public address and an allowing rule to be reachable inbound.</p>
     </div>
     <div class="card">
-      <h3>NAT gateway</h3>
+      <h3 id="nat-gateway">NAT gateway</h3>
       <p class="small">Sits in a <em>public</em> subnet with an Elastic IP. A private subnet's
       route table sends <code>0.0.0.0/0</code> to it. It lets private resources reach out, but
       never lets the internet start a connection in.</p>
     </div>
   </div>
 
-  <h3>VPC peering vs Transit Gateway</h3>
+  <h3 id="vpc-peering-vs-transit-gateway">VPC peering vs Transit Gateway</h3>
   <table>
     <thead><tr><th></th><th>VPC peering</th><th>Transit Gateway</th></tr></thead>
     <tbody>
@@ -76,7 +76,7 @@
     to the internet.</p>
   </div>
 
-  <h2>Security groups vs network ACLs</h2>
+  <h2 id="security-groups-vs-network-acls">Security groups vs network ACLs</h2>
   <p>
     These are the two firewalls in AWS, and they work differently in a way that trips people up.
   </p>
@@ -98,14 +98,14 @@
     balancer, not from an entire CIDR range, and the rule keeps working as addresses change.</p>
   </div>
 
-  <h3>The classic NACL mistake</h3>
+  <h3 id="the-classic-nacl-mistake">The classic NACL mistake</h3>
   <p>
     You allow inbound HTTPS on port 443 in a network ACL, and the request still times out. With a
     stateless ACL you also need an outbound rule for the ephemeral return ports, typically
     <code>1024–65535</code>. Security groups would have handled that automatically.
   </p>
 
-  <h2>Putting it together: reachability needs all three</h2>
+  <h2 id="putting-it-together-reachability-needs-all-three">Putting it together: reachability needs all three</h2>
   <p>
     For a connection to succeed, three things must be true at once. Remove any one and the
     connection fails, usually as a timeout.
@@ -135,7 +135,7 @@
     </svg>
   </div>
 
-  <h2>Check yourself</h2>
+  <h2 id="check-yourself">Check yourself</h2>
 
   <div class="card quiz" data-answer="1">
     <p class="q">1. VPC A and VPC B are peered. Can a resource in B reach the internet through A's NAT gateway?</p>

@@ -11,7 +11,7 @@
 
 <main>
   <div class="crumbs">Lesson 05</div>
-  <h1>Your Terraform, read line by line</h1>
+  <h1 id="your-terraform-read-line-by-line">Your Terraform, read line by line</h1>
   <p class="lede">
     This lesson takes the real files in <code>eldia-axis/deployment/ecs/</code> and explains what
     each block does, in the same order the concepts were taught. Values are genericised — the real
@@ -24,7 +24,7 @@
     it is disabled is itself part of the architecture.</p>
   </div>
 
-  <h2>1. Provider and backend: where the state lives</h2>
+  <h2 id="1-provider-and-backend-where-the-state-lives">1. Provider and backend: where the state lives</h2>
   <p class="tf-file-tag">deployment/ecs/backend.tf · variables.tf</p>
 
   <pre><code>terraform {
@@ -62,7 +62,7 @@ provider "aws" {
     <code>product</code> without tagging each resource by hand.
   </p>
 
-  <h2>2. Network inputs: the VPC is external</h2>
+  <h2 id="2-network-inputs-the-vpc-is-external">2. Network inputs: the VPC is external</h2>
   <p class="tf-file-tag">deployment/ecs/envrc.uat · locally referenced by variables.tf</p>
 
   <pre><code># envrc.uat (genericised)
@@ -100,7 +100,7 @@ export TF_VAR_one_nat_gateway_per_az=false</code></pre>
     tradeoff for non-production environments.
   </p>
 
-  <h2>3. VPC peering is present but switched off</h2>
+  <h2 id="3-vpc-peering-is-present-but-switched-off">3. VPC peering is present but switched off</h2>
   <p class="tf-file-tag">deployment/ecs/vpc.tf</p>
 
   <pre><code>resource "aws_vpc_peering_connection" "vpc_peer" {
@@ -131,7 +131,7 @@ export TF_VAR_one_nat_gateway_per_az=false</code></pre>
     because it shows the full set of pieces a VPC needs: subnets, NAT, DNS support, and hostnames.
   </p>
 
-  <h2>4. Security groups: the firewall rules</h2>
+  <h2 id="4-security-groups-the-firewall-rules">4. Security groups: the firewall rules</h2>
   <p class="tf-file-tag">deployment/ecs/sg.tf</p>
 
   <pre><code>resource "aws_security_group" "lb_sg" {
@@ -195,7 +195,7 @@ export TF_VAR_one_nat_gateway_per_az=false</code></pre>
     they only exist when that resource is provisioned.
   </p>
 
-  <h2>5. ECR: one repository per service</h2>
+  <h2 id="5-ecr-one-repository-per-service">5. ECR: one repository per service</h2>
   <p class="tf-file-tag">deployment/ecs/ecr.tf</p>
 
   <pre><code>resource "aws_ecr_repository" "setu_ecr_repo" {
@@ -226,7 +226,7 @@ resource "aws_ecr_lifecycle_policy" "app_policy" {
     ECR.
   </p>
 
-  <h2>6. The ECS cluster and capacity providers</h2>
+  <h2 id="6-the-ecs-cluster-and-capacity-providers">6. The ECS cluster and capacity providers</h2>
   <p class="tf-file-tag">deployment/ecs/ecs_cluster.tf</p>
 
   <pre><code>resource "aws_ecs_cluster" "setu_ecs_cluster" {
@@ -250,7 +250,7 @@ resource "aws_ecr_lifecycle_policy" "app_policy" {
     prod can fall back to on-demand simply by setting it to false.
   </p>
 
-  <h2>7. The ECS service: placement, networking, rolling deploys</h2>
+  <h2 id="7-the-ecs-service-placement-networking-rolling-deploys">7. The ECS service: placement, networking, rolling deploys</h2>
   <p class="tf-file-tag">deployment/ecs/ecs_service.tf</p>
 
   <pre><code>resource "aws_ecs_service" "setu_ecs_service" {
@@ -294,7 +294,22 @@ resource "aws_ecr_lifecycle_policy" "app_policy" {
     a running task for debugging instead of using SSH.</li>
   </ul>
 
-  <h2>8. The task definition: image, roles, health, logs</h2>
+  <div class="callout warn">
+    <p><strong>That one line is not enough for a shell to open.</strong>
+    <code>enable_execute_command</code> only asks the ECS agent to expose a channel. Three other things
+    must also be true: the <em>task role</em> needs <code>ssm:StartSession</code> plus
+    <code>ssmmessages:CreateControlChannel</code>, <code>CreateDataChannel</code> and
+    <code>OpenDataChannel</code>; the task needs a network path to the <code>ssmmessages</code>
+    endpoints (the shared NAT gateway, or those VPC endpoints); and the SSM agent has to be running on
+    the instance — the ECS-optimised AMI ships it, a hand-built AMI may not.</p>
+    <p>Mechanically it is <code>nsenter</code>: the agent joins the task's PID, network and mount
+    namespaces and starts a shell in there. So ECS Exec is the same split as everything else in this
+    guide — a <em>permission</em>, a <em>route</em>, and a <em>process</em> — and the error you get
+    (<code>TargetNotConnected</code>, <code>AccessDeniedException</code>) names only one of the three.
+    That is why it is the classic "but the flag is on" bug.</p>
+  </div>
+
+  <h2 id="8-the-task-definition-image-roles-health-logs">8. The task definition: image, roles, health, logs</h2>
   <p class="tf-file-tag">deployment/ecs/ecs_task_definition.tf</p>
 
   <pre><code>resource "aws_ecs_task_definition" "ecs_task_definition" {
@@ -350,7 +365,7 @@ resource "aws_ecr_lifecycle_policy" "app_policy" {
     1,834&nbsp;MiB leaves the task stuck in <code>PROVISIONING</code>.</p>
   </div>
 
-  <h2>9. CloudWatch alarms and notifications</h2>
+  <h2 id="9-cloudwatch-alarms-and-notifications">9. CloudWatch alarms and notifications</h2>
   <p class="tf-file-tag">deployment/ecs/alb.tf · envrc.uat thresholds</p>
 
   <p>
@@ -369,7 +384,7 @@ resource "aws_ecr_lifecycle_policy" "app_policy" {
     simulator uses to distinguish a load balancer error from a target error.</p>
   </div>
 
-  <h2>Check yourself</h2>
+  <h2 id="check-yourself">Check yourself</h2>
 
   <div class="card quiz" data-answer="1">
     <p class="q">1. eldia-axis sets <code>create_new_vpc = false</code>. What follows from that?</p>

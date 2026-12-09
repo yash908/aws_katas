@@ -11,14 +11,14 @@
 
 <main>
   <div class="crumbs">Lesson 03</div>
-  <h1>Route 53: turning names into addresses</h1>
+  <h1 id="route-53-turning-names-into-addresses">Route 53: turning names into addresses</h1>
   <p class="lede">
     Route 53 answers exactly one question — what address belongs to this name — and then gets out
     of the way. It does not create a network path and it does not grant permission. Once you feel
     that separation, a whole class of confusing failures becomes obvious.
   </p>
 
-  <h2>DNS in one sentence</h2>
+  <h2 id="dns-in-one-sentence">DNS in one sentence</h2>
   <p>
     A client asks a resolver for a name, the resolver finds the answer, and the client then opens
     a connection to whatever address came back. DNS is the phone book; the call is separate.
@@ -50,7 +50,7 @@
     </svg>
   </div>
 
-  <h2>Hosted zones: public and private</h2>
+  <h2 id="hosted-zones-public-and-private">Hosted zones: public and private</h2>
   <table>
     <thead><tr><th></th><th>Public hosted zone</th><th>Private hosted zone</th></tr></thead>
     <tbody>
@@ -68,7 +68,7 @@
     Route&nbsp;53 fact for troubleshooting.</p>
   </div>
 
-  <h2>Alias records</h2>
+  <h2 id="alias-records">Alias records</h2>
   <p>
     An alias record points a name at an AWS resource such as a load balancer, CloudFront
     distribution, or S3 bucket, instead of at a fixed IP. Two practical benefits:
@@ -81,7 +81,7 @@
   <pre><code>app.example.com        A (Alias) -&gt; my-alb-123456.ap-south-1.elb.amazonaws.com
 orders.internal        A         -&gt; 10.20.5.10            (private zone)</code></pre>
 
-  <h2>Routing policies, briefly</h2>
+  <h2 id="routing-policies-briefly">Routing policies, briefly</h2>
   <table>
     <thead><tr><th>Policy</th><th>Behaviour</th><th>When it helps</th></tr></thead>
     <tbody>
@@ -93,7 +93,7 @@ orders.internal        A         -&gt; 10.20.5.10            (private zone)</cod
     </tbody>
   </table>
 
-  <h2>ECS Service Discovery: the private zone you get for free</h2>
+  <h2 id="ecs-service-discovery-the-private-zone-you-get-for-free">ECS Service Discovery: the private zone you get for free</h2>
   <p>
     The eldia-axis Terraform creates a private DNS namespace with AWS Cloud Map and registers each
     ECS service in it. That is a private hosted zone created for you, using the pattern
@@ -105,8 +105,13 @@ orders.internal        A         -&gt; 10.20.5.10            (private zone)</cod
 TF_VAR_service_discovery_namespace = "$DEPLOYMENT_ENV.$PROJECT_NAME.setu"
 # resolves to:  uat.setu-eldia-axis.setu</code></pre>
     <p class="small muted">Each service name becomes a record inside that namespace, with
-    <code>ttl = 1</code> and a <code>WEIGHTED</code> routing policy so multiple healthy tasks
-    share traffic.</p>
+    <code>ttl = 1</code> and a <code>WEIGHTED</code> routing policy.</p>
+    <p class="small muted"><strong>WEIGHTED versus MULTIVALUE is not cosmetic.</strong> Cloud Map's
+    <code>WEIGHTED</code> policy answers each query with <em>one</em> randomly chosen healthy
+    instance; <code>MULTIVALUE</code> answers with up to eight. With a TTL of one second and a single
+    answer per query, every new connection re-asks and lands on a different task — that is what spreads
+    the load, and it is also why a resolver caching a dead task's address for a minute shows up as
+    intermittent <code>connection refused</code> rather than a clean failure.</p>
   </div>
 
   <p>
@@ -121,7 +126,7 @@ TF_VAR_service_discovery_namespace = "$DEPLOYMENT_ENV.$PROJECT_NAME.setu"
     on the target port.</p>
   </div>
 
-  <h2>Check yourself</h2>
+  <h2 id="check-yourself">Check yourself</h2>
 
   <div class="card quiz" data-answer="2">
     <p class="q">1. <code>orders.internal</code> resolves to the correct private IP, but the connection times out. What is <em>not</em> the problem?</p>

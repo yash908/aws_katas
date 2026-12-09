@@ -11,7 +11,7 @@
 
 <main>
   <div class="crumbs">Interactive</div>
-  <h1>Packet simulator: break something, watch where it stops</h1>
+  <h1 id="packet-simulator-break-something-watch-where-it-stops">Packet simulator: break something, watch where it stops</h1>
   <p class="lede">
     One request travels across the architecture. Each control below is a real thing that can be
     missing. Turn one off, run the trace, and see which layer stops the packet and why.
@@ -37,7 +37,7 @@
 
   <div class="grid two" style="align-items:start">
     <div class="card">
-      <h3 style="margin-top:0">The path</h3>
+      <h3 style="margin-top:0" id="the-path">The path</h3>
       <svg class="topology" viewBox="0 0 950 420" role="img" aria-label="Topology from client through Route 53, load balancer, ECS tasks, ECR, CloudWatch, and peering to a service in a second VPC">
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -97,13 +97,13 @@
 
     <div>
       <div class="card">
-        <h3 style="margin-top:0">Controls</h3>
+        <h3 style="margin-top:0" id="the-controls">Controls</h3>
         <p class="small muted" style="margin-top:0">Each toggle represents something that either exists or does not.</p>
         <div class="sim-controls" id="controls"></div>
       </div>
 
       <div class="card">
-        <h3 style="margin-top:0">Result</h3>
+        <h3 style="margin-top:0" id="result">Result</h3>
         <div class="verdict" id="verdict">
           <div class="head">Ready</div>
           <small>Press “Run trace” to send the packet through.</small>
@@ -113,7 +113,7 @@
     </div>
   </div>
 
-  <h2>The layer order to check</h2>
+  <h2 id="the-layer-order-to-check">The layer order to check</h2>
   <table>
     <thead><tr><th>#</th><th>Layer</th><th>Question</th><th>Typical failure</th></tr></thead>
     <tbody>

@@ -11,13 +11,13 @@
 
 <main>
   <div class="crumbs">Recap</div>
-  <h1>The whole picture, and how to debug it</h1>
+  <h1 id="the-whole-picture-and-how-to-debug-it">The whole picture, and how to debug it</h1>
   <p class="lede">
     Everything from the lessons on one page, followed by a troubleshooting decision tree and a
     final quiz.
   </p>
 
-  <h2>The mental model, one more time</h2>
+  <h2 id="the-mental-model-one-more-time">The mental model, one more time</h2>
   <table>
     <thead><tr><th>Job</th><th>Who does it</th><th>Question</th><th>Failure looks like</th></tr></thead>
     <tbody>
@@ -28,9 +28,9 @@
     </tbody>
   </table>
 
-  <h2>The running example, end to end</h2>
+  <h2 id="the-running-example-end-to-end">The running example, end to end</h2>
   <div class="card">
-    <svg class="topology" viewBox="0 0 900 240" role="img" aria-label="Full request path from client through DNS, load balancer, ECS tasks, ECR, CloudWatch and a peered VPC">
+    <svg class="topology" viewBox="0 0 900 240" role="img" aria-label="Full request path from client through DNS, load balancer, ECS tasks, ECR and CloudWatch, and a second VPC drawn for the routing lesson">
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
@@ -74,7 +74,7 @@
     </svg>
   </div>
 
-  <h2>Troubleshooting decision tree</h2>
+  <h2 id="troubleshooting-decision-tree">Troubleshooting decision tree</h2>
   <div class="card">
     <pre><code>Something is broken. Ask in this order:
 
@@ -104,7 +104,7 @@
    └─ alarms on 5XX and unhealthy targets</code></pre>
   </div>
 
-  <h2>Worked example: running tasks, but users see 503</h2>
+  <h2 id="worked-example-running-tasks-but-users-see-503">Worked example: running tasks, but users see 503</h2>
   <p>
     First decide <strong>who</strong> returned the 503 by comparing
     <code>HTTPCode_ELB_5XX_Count</code> with <code>HTTPCode_Target_5XX_Count</code> in CloudWatch.
@@ -121,7 +121,7 @@
     <li>Check ECS service events and task health. A task can be RUNNING while the app inside is not ready.</li>
   </ol>
 
-  <h2>Final self-check</h2>
+  <h2 id="final-self-check">Final self-check</h2>
 
   <div class="card quiz" data-answer="1">
     <p class="q">1. What are the four jobs that AWS networking failures usually mix up?</p>
@@ -173,7 +173,7 @@
     <p class="explain">This is the single most common filtering mistake.</p>
   </div>
 
-  <h2>Where to go next</h2>
+  <h2 id="where-to-go-next">Where to go next</h2>
   <ul>
     <li>Replay the <a href="simulator.html">simulator</a> and try to predict the failure before running it.</li>
     <li>Open your real <code>deployment/ecs</code> files beside Lesson 5 and confirm each block matches.</li>

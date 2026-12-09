@@ -11,14 +11,14 @@
 
 <main>
   <div class="crumbs">Lesson 04</div>
-  <h1>ECR, ECS, and CloudWatch: store it, run it, watch it</h1>
+  <h1 id="ecr-ecs-and-cloudwatch-store-it-run-it-watch-it">ECR, ECS, and CloudWatch: store it, run it, watch it</h1>
   <p class="lede">
     Short version: <strong>ECR stores container images, ECS runs them, CloudWatch observes
     them.</strong> This lesson walks through each, the two IAM roles every task needs, and the
     network path a task depends on to start at all.
   </p>
 
-  <h2>The pieces</h2>
+  <h2 id="the-pieces">The pieces</h2>
   <table>
     <thead><tr><th>Thing</th><th>What it is</th><th>In eldia-axis</th></tr></thead>
     <tbody>
@@ -31,7 +31,7 @@
     </tbody>
   </table>
 
-  <h2>ECR: storing the image</h2>
+  <h2 id="ecr-storing-the-image">ECR: storing the image</h2>
   <p>
     A repository holds image tags. The eldia-axis Terraform creates one repository per service,
     with scan-on-push enabled and a lifecycle policy that expires untagged images after 14 days.
@@ -51,7 +51,7 @@
     supply-chain safety you would use <code>IMMUTABLE</code>, so a tag always means one image.</p>
   </div>
 
-  <h3>Pushing an image</h3>
+  <h3 id="pushing-an-image">Pushing an image</h3>
   <pre><code>aws ecr get-login-password --region ap-south-1 \
   | docker login --username AWS --password-stdin ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com
 
@@ -61,7 +61,7 @@ docker push ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/setu-eldia-axis_uat_api:1.0
   <p class="small muted">The login token expires after 12 hours, so pipelines re-authenticate at
   the start of every build.</p>
 
-  <h2>ECS: running the image</h2>
+  <h2 id="ecs-running-the-image">ECS: running the image</h2>
   <p>
     A task definition is a template. A service turns that template into running tasks and keeps
     them healthy. The eldia-axis task definition uses <code>awsvpc</code> networking, so each task
@@ -79,7 +79,7 @@ docker push ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/setu-eldia-axis_uat_api:1.0
   ...
 }</code></pre>
 
-  <h3>Compute: this deployment is EC2 + Spot, not Fargate</h3>
+  <h3 id="compute-this-deployment-is-ec2-spot-not-fargate">Compute: this deployment is EC2 + Spot, not Fargate</h3>
   <p>
     ECS can run tasks on Fargate (serverless) or on EC2 instances you manage through capacity
     providers. eldia-axis uses the second option: an Auto Scaling group of <code>c8g.medium</code>
@@ -95,7 +95,7 @@ docker push ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/setu-eldia-axis_uat_api:1.0
     to two nodes.</p>
   </div>
 
-  <h2>The two IAM roles</h2>
+  <h2 id="the-two-iam-roles">The two IAM roles</h2>
   <p>
     Every task has two distinct roles, and mixing them up is a common source of "it can't pull
     the image" or "the app got AccessDenied".
@@ -117,7 +117,7 @@ docker push ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/setu-eldia-axis_uat_api:1.0
     delivers it.</p>
   </div>
 
-  <h2>CloudWatch: seeing what happened</h2>
+  <h2 id="cloudwatch-seeing-what-happened">CloudWatch: seeing what happened</h2>
   <p>
     CloudWatch collects two kinds of signal. Logs come from your application; metrics come from
     AWS services and from the container runtime.
@@ -138,7 +138,7 @@ docker push ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/setu-eldia-axis_uat_api:1.0
     utilisation bands, and wires notifications to SNS topics.
   </p>
 
-  <h2>Startup sequence, end to end</h2>
+  <h2 id="startup-sequence-end-to-end">Startup sequence, end to end</h2>
   <ol>
     <li>The service asks ECS to start a task from its task definition.</li>
     <li>ECS places it on a node from the capacity provider, in one of the private subnets.</li>
@@ -147,7 +147,7 @@ docker push ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/setu-eldia-axis_uat_api:1.0
     <li>The task's health check runs; once healthy, the load balancer target becomes healthy and receives traffic.</li>
   </ol>
 
-  <h2>Check yourself</h2>
+  <h2 id="check-yourself">Check yourself</h2>
 
   <div class="card quiz" data-answer="1">
     <p class="q">1. An ECS task has ECR permissions but sits in a subnet with no route or endpoint to ECR. What happens?</p>

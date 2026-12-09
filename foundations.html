@@ -11,14 +11,14 @@
 
 <main>
   <div class="crumbs">Lesson 01</div>
-  <h1>VPCs, subnets, and where IP addresses come from</h1>
+  <h1 id="vpcs-subnets-and-where-ip-addresses-come-from">VPCs, subnets, and where IP addresses come from</h1>
   <p class="lede">
     This lesson answers the questions people hit first: what is a VPC, what is a subnet,
     why does a CIDR look like <code>10.0.0.0/16</code>, why is my subnet <code>/24</code>,
     and how does a resource actually receive an IP address?
   </p>
 
-  <h2>Region, Availability Zone, VPC, subnet</h2>
+  <h2 id="region-availability-zone-vpc-subnet">Region, Availability Zone, VPC, subnet</h2>
   <p>
     These are nested scopes. Each one narrows where your resources live physically and
     logically.
@@ -40,7 +40,7 @@
     the loss of one data center.</p>
   </div>
 
-  <h2>Why IP addressing is the foundation</h2>
+  <h2 id="why-ip-addressing-is-the-foundation">Why IP addressing is the foundation</h2>
   <p>
     Every subnet is a numeric range. Everything else — routes, security rules, peering — refers
     to those ranges. If two networks overlap, or a route points at a range that contains no
@@ -48,7 +48,7 @@
     notation before anything else.
   </p>
 
-  <h3>Reading a CIDR block</h3>
+  <h3 id="reading-a-cidr-block">Reading a CIDR block</h3>
   <p>
     A CIDR block is an address plus a prefix length: <code>10.0.0.0/16</code>. The
     <code>/16</code> says how many leading bits are fixed; the rest are free to assign.
@@ -70,7 +70,7 @@
     <code>/24</code> subnets contains 256 subnets, each with 256 addresses.
   </p>
 
-  <h3>Try it: the CIDR calculator</h3>
+  <h3 id="try-it-the-cidr-calculator">Try it: the CIDR calculator</h3>
   <div class="card">
     <label class="field" for="cidr-input">CIDR block</label>
     <input id="cidr-input" type="text" value="10.0.11.0/24" spellcheck="false" autocomplete="off">
@@ -92,7 +92,7 @@
     not 256. This is why "my subnet is full" can be true long before the math suggests.</p>
   </div>
 
-  <h2>How a resource gets an IP address</h2>
+  <h2 id="how-a-resource-gets-an-ip-address">How a resource gets an IP address</h2>
   <p>
     This is the question behind "why is the IP created?". When something starts in a subnet,
     AWS allocates it a private IP from that subnet's range. Nothing invented a global address;
@@ -134,7 +134,7 @@
     <p class="small muted">Each resource gets a private address from the subnet range. Five addresses are reserved before any of this happens.</p>
   </div>
 
-  <h3>Private IP, public IP, Elastic IP, NAT EIP</h3>
+  <h3 id="private-ip-public-ip-elastic-ip-nat-eip">Private IP, public IP, Elastic IP, NAT EIP</h3>
   <table>
     <thead><tr><th>Address kind</th><th>What it means</th></tr></thead>
     <tbody>
@@ -151,7 +151,7 @@
     traffic. An address, a route, and a rule are three separate things.</p>
   </div>
 
-  <h2>Fargate vs EC2+Spot for ECS tasks</h2>
+  <h2 id="fargate-vs-ec2-spot-for-ecs-tasks">Fargate vs EC2+Spot for ECS tasks</h2>
   <p>
     With <code>awsvpc</code> networking, each task receives its own network interface and its
     own private IP from the subnet — whether it runs on Fargate or on EC2 instances. The
@@ -168,7 +168,7 @@
     application bug.</p>
   </div>
 
-  <h2>Why overlapping CIDRs break connectivity</h2>
+  <h2 id="why-overlapping-cidrs-break-connectivity">Why overlapping CIDRs break connectivity</h2>
   <p>
     Two VPCs can only be joined by peering if their ranges do not overlap. If both use
     <code>10.0.0.0/16</code>, a router cannot tell which side an address like
@@ -177,7 +177,7 @@
     <code>10.20.0.0/16</code>.
   </p>
 
-  <h2>Check yourself</h2>
+  <h2 id="check-yourself">Check yourself</h2>
 
   <div class="card quiz" data-answer="1">
     <p class="q">1. How many usable IP addresses does a <code>/24</code> subnet provide?</p>
