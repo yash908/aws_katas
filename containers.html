@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 4 — ECR, ECS, and CloudWatch</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Lesson 04</div>
+  <h1>ECR, ECS, and CloudWatch: store it, run it, watch it</h1>
+  <p class="lede">
+    Short version: <strong>ECR stores container images, ECS runs them, CloudWatch observes
+    them.</strong> This lesson walks through each, the two IAM roles every task needs, and the
+    network path a task depends on to start at all.
+  </p>
+
+  <h2>The pieces</h2>
+  <table>
+    <thead><tr><th>Thing</th><th>What it is</th><th>In eldia-axis</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Image</strong></td><td>Your application plus its dependencies, packaged</td><td>Built by CI, pushed to ECR</td></tr>
+      <tr><td><strong>ECR repository</strong></td><td>A private registry that stores images. It does not run them.</td><td><code>setu-eldia-axis_uat_api</code></td></tr>
+      <tr><td><strong>Task definition</strong></td><td>The recipe: image, CPU, memory, ports, log config, IAM roles</td><td>One per service, family <code>…-task</code></td></tr>
+      <tr><td><strong>ECS service</strong></td><td>Keeps the desired number of tasks running and replaces unhealthy ones</td><td><code>setu-eldia-axis-uat-api</code></td></tr>
+      <tr><td><strong>Capacity provider</strong></td><td>Supplies the compute tasks run on</td><td>EC2 Auto Scaling groups, Spot</td></tr>
+      <tr><td><strong>CloudWatch</strong></td><td>Logs, metrics, and alarms</td><td>Cluster insights and application logs</td></tr>
+    </tbody>
+  </table>
+
+  <h2>ECR: storing the image</h2>
+  <p>
+    A repository holds image tags. The eldia-axis Terraform creates one repository per service,
+    with scan-on-push enabled and a lifecycle policy that expires untagged images after 14 days.
+  </p>
+
+  <pre><code>resource "aws_ecr_repository" "setu_ecr_repo" {
+  count                = var.use_quay_repo ? 0 : length(var.services)
+  name                 = "${var.project_name}_${var.DEPLOYMENT_ENV}_${var.services[count.index]}"
+  image_tag_mutability = "MUTABLE"
+  image_scanning_configuration { scan_on_push = true }
+}</code></pre>
+
+  <div class="callout warn">
+    <p><strong>Tag mutability is a real tradeoff.</strong> This repo uses
+    <code>MUTABLE</code> tags, so a tag such as <code>latest</code> can be overwritten. That is
+    convenient but means "the same tag" can refer to different code over time. For stronger
+    supply-chain safety you would use <code>IMMUTABLE</code>, so a tag always means one image.</p>
+  </div>
+
+  <h3>Pushing an image</h3>
+  <pre><code>aws ecr get-login-password --region ap-south-1 \
+  | docker login --username AWS --password-stdin ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com
+
+docker build -t api:1.0.0 .
+docker tag api:1.0.0 ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/setu-eldia-axis_uat_api:1.0.0
+docker push ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/setu-eldia-axis_uat_api:1.0.0</code></pre>
+  <p class="small muted">The login token expires after 12 hours, so pipelines re-authenticate at
+  the start of every build.</p>
+
+  <h2>ECS: running the image</h2>
+  <p>
+    A task definition is a template. A service turns that template into running tasks and keeps
+    them healthy. The eldia-axis task definition uses <code>awsvpc</code> networking, so each task
+    gets its own network interface and private IP.
+  </p>
+
+  <pre><code>resource "aws_ecs_task_definition" "ecs_task_definition" {
+  count              = length(var.services)
+  family             = "${var.project_name}-${var.DEPLOYMENT_ENV}-${var.services[count.index]}-task"
+  network_mode       = "awsvpc"
+  execution_role_arn = aws_iam_role.task_execution_role.arn   # pulls image, writes logs
+  task_role_arn      = aws_iam_role.task_role.arn             # what the app may call
+  cpu                = var.service_cpu[count.index]
+  memory             = var.service_memory[count.index]
+  ...
+}</code></pre>
+
+  <h3>Compute: this deployment is EC2 + Spot, not Fargate</h3>
+  <p>
+    ECS can run tasks on Fargate (serverless) or on EC2 instances you manage through capacity
+    providers. eldia-axis uses the second option: an Auto Scaling group of <code>c8g.medium</code>
+    instances, with a Spot capacity provider, so tasks are packed onto shared nodes. That is why
+    node memory and instance-interface limits matter here — a small node can hold only a few task
+    interfaces.
+  </p>
+
+  <div class="callout">
+    <p>The service spreads tasks across Availability Zones first, then bin-packs by memory, so
+    idle nodes can be drained and scaled in. Rolling deploys keep the old task serving while a
+    transient second node starts the new one, which is why the Spot group allows a brief scale
+    to two nodes.</p>
+  </div>
+
+  <h2>The two IAM roles</h2>
+  <p>
+    Every task has two distinct roles, and mixing them up is a common source of "it can't pull
+    the image" or "the app got AccessDenied".
+  </p>
+
+  <table>
+    <thead><tr><th></th><th>Execution role</th><th>Task role</th></tr></thead>
+    <tbody>
+      <tr><td>Used by</td><td>The ECS agent / container runtime</td><td>Your application code</td></tr>
+      <tr><td>Purpose</td><td>Pull images, write logs, fetch secrets</td><td>Call AWS APIs the app needs</td></tr>
+      <tr><td>Typical permissions</td><td><code>ecr:GetAuthorizationToken</code>, <code>ecr:BatchGetImage</code>, <code>ecr:GetDownloadUrlForLayer</code>, <code>logs:CreateLogStream</code>, <code>logs:PutLogEvents</code></td><td>Application specific, e.g. S3 or DynamoDB actions</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout ok">
+    <p><strong>Permission is only half of it.</strong> To pull an image the task needs the
+    execution role's ECR permissions <em>and</em> a network path to ECR. In a private subnet that
+    path is a NAT gateway or the ECR VPC endpoints. IAM authorises the action; networking
+    delivers it.</p>
+  </div>
+
+  <h2>CloudWatch: seeing what happened</h2>
+  <p>
+    CloudWatch collects two kinds of signal. Logs come from your application; metrics come from
+    AWS services and from the container runtime.
+  </p>
+  <table>
+    <thead><tr><th>Signal</th><th>Where it comes from</th><th>Use it for</th></tr></thead>
+    <tbody>
+      <tr><td>Application logs</td><td>The <code>awslogs</code> log driver, from stdout/stderr</td><td>Errors, request traces, stack traces</td></tr>
+      <tr><td>ECS metrics</td><td>Container Insights on the cluster</td><td>CPU, memory, running task count</td></tr>
+      <tr><td>Load balancer metrics</td><td><code>AWS/ApplicationELB</code></td><td>5XX counts, latency, healthy hosts</td></tr>
+      <tr><td>Alarms</td><td>Thresholds on any metric</td><td>Paging on 5XX spikes or unhealthy targets</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    The eldia-axis environment file already defines alarm thresholds such as
+    <code>max_5xx_errors</code>, <code>max_unhealthy_instances</code>, and CPU and memory
+    utilisation bands, and wires notifications to SNS topics.
+  </p>
+
+  <h2>Startup sequence, end to end</h2>
+  <ol>
+    <li>The service asks ECS to start a task from its task definition.</li>
+    <li>ECS places it on a node from the capacity provider, in one of the private subnets.</li>
+    <li>The runtime uses the <strong>execution role</strong> to pull the image from ECR and to write logs.</li>
+    <li>The application runs and uses the <strong>task role</strong> for any AWS API calls.</li>
+    <li>The task's health check runs; once healthy, the load balancer target becomes healthy and receives traffic.</li>
+  </ol>
+
+  <h2>Check yourself</h2>
+
+  <div class="card quiz" data-answer="1">
+    <p class="q">1. An ECS task has ECR permissions but sits in a subnet with no route or endpoint to ECR. What happens?</p>
+    <div class="opts">
+      <button>It starts and pulls the image anyway</button>
+      <button>It cannot pull the image, so it fails to start</button>
+      <button>It starts but runs the wrong image</button>
+    </div>
+    <p class="explain">Authorization without a network path is not enough. The pull fails.</p>
+  </div>
+
+  <div class="card quiz" data-answer="2">
+    <p class="q">2. Which role should hold permissions for the application to write to S3?</p>
+    <div class="opts">
+      <button>The execution role, since it handles storage</button>
+      <button>Neither — S3 access is granted by the security group</button>
+      <button>The task role, because the application code makes that call</button>
+    </div>
+    <p class="explain">The execution role is for the runtime (image pull, logs, secrets). Application API calls use the task role.</p>
+  </div>
+
+  <div class="card quiz" data-answer="0">
+    <p class="q">3. You push a new image to the same <code>latest</code> tag. Does ECS automatically restart tasks with the new code?</p>
+    <div class="opts">
+      <button>Not necessarily — deploy a new task definition revision or force a new deployment</button>
+      <button>Yes, ECS watches the tag and restarts automatically</button>
+      <button>Yes, but only on Fargate</button>
+    </div>
+    <p class="explain">A tag change alone is not a deployment. Push a new tag or digest, update the task definition, and deploy it.</p>
+  </div>
+
+  <div class="pager">
+    <a href="dns.html"><small>Back</small>← Lesson 3: Route 53</a>
+    <a class="next" href="terraform.html"><small>Next</small>Lesson 5: Terraform, annotated →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="assets/nav.js"></script>
+</body>
+</html>

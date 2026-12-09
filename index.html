@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS Field Guide — start here</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">AWS Field Guide</div>
+  <h1>How AWS actually works, from the wire up</h1>
+  <p class="lede">
+    A guided, offline course on VPCs, subnets, IP addressing, routing, Route&nbsp;53,
+    VPC-to-VPC networking, ECS, ECR, CloudWatch, and Terraform — then the same ideas
+    applied to the <strong>eldia-axis</strong> deployment so the theory maps to real files.
+  </p>
+
+  <div class="grid three">
+    <div class="tile"><div class="num">8 LESSONS</div><h3>Guided path</h3><p>Read in order, or jump to the topic you need.</p></div>
+    <div class="tile"><div class="num">INTERACTIVE</div><h3>Packet simulator</h3><p>Break a route, DNS record, or security rule and watch traffic fail at the right layer.</p></div>
+    <div class="tile"><div class="num">REAL TF</div><h3>Annotated Terraform</h3><p>Line-by-line commentary on the actual <code>deployment/ecs</code> files, values genericized.</p></div>
+  </div>
+
+  <h2>The mental model: four different jobs</h2>
+  <p>
+    Most AWS networking confusion comes from mixing up four jobs that look similar but are
+    completely separate. Keep them apart and most failures explain themselves.
+  </p>
+
+  <table>
+    <thead><tr><th>Job</th><th>Who does it</th><th>Question it answers</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Name resolution</strong></td><td>Route&nbsp;53, ECS Service Discovery</td><td>What address belongs to this name?</td></tr>
+      <tr><td><strong>Routing</strong></td><td>Route tables</td><td>Where should a packet for this address go?</td></tr>
+      <tr><td><strong>Filtering</strong></td><td>Security groups, network ACLs</td><td>Is this traffic allowed?</td></tr>
+      <tr><td><strong>Authorization</strong></td><td>IAM roles</td><td>May this identity call this AWS API?</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <p><strong>The pattern behind most outages:</strong> a name resolves fine, but there is no
+    route; or a route exists, but a security group blocks it; or the network is fine, but the
+    task's role lacks permission for the API call. Each lesson isolates one of these layers.</p>
+  </div>
+
+  <h2>The running example</h2>
+  <p>
+    Every lesson builds one architecture. This is the shape of it — a public entry point, an
+    ECS service in private subnets, an image in ECR, logs in CloudWatch, and a private call
+    into a second VPC.
+  </p>
+
+  <div class="card">
+    <svg class="topology" viewBox="0 0 900 300" role="img" aria-label="Architecture overview: client to Route 53 to load balancer to ECS tasks, plus ECR, CloudWatch and a peered VPC">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+        </marker>
+      </defs>
+      <rect class="node-box" x="14"  y="120" width="120" height="56"></rect>
+      <text x="34" y="142">Client</text>
+      <text class="sub" x="34" y="160">browser / app</text>
+
+      <rect class="node-box" x="180" y="120" width="140" height="56"></rect>
+      <text x="200" y="142">Route 53</text>
+      <text class="sub" x="200" y="160">resolves the name</text>
+
+      <rect class="node-box" x="366" y="120" width="150" height="56"></rect>
+      <text x="386" y="142">Load balancer</text>
+      <text class="sub" x="386" y="160">public subnets</text>
+
+      <rect class="node-box" x="562" y="112" width="150" height="72"></rect>
+      <text x="582" y="136">ECS tasks</text>
+      <text class="sub" x="582" y="154">private subnets</text>
+      <text class="sub" x="582" y="170">EC2 + Spot capacity</text>
+
+      <rect class="node-box" x="742" y="30" width="142" height="52"></rect>
+      <text x="762" y="52">ECR</text>
+      <text class="sub" x="762" y="68">stores images</text>
+
+      <rect class="node-box" x="742" y="212" width="142" height="52"></rect>
+      <text x="762" y="234">CloudWatch</text>
+      <text class="sub" x="762" y="250">logs + metrics</text>
+
+      <line class="edge" x1="134" y1="148" x2="180" y2="148" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="320" y1="148" x2="366" y2="148" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="516" y1="148" x2="562" y2="148" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="638" y1="112" x2="790" y2="82" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="638" y1="184" x2="790" y2="212" marker-end="url(#arrow)"></line>
+    </svg>
+    <p class="small muted">Client → Route&nbsp;53 → load balancer → ECS tasks, with image pulls from ECR and telemetry to CloudWatch. The second VPC appears in the routing and simulator lessons.</p>
+  </div>
+
+  <h2>Lessons</h2>
+  <div class="grid two">
+    <a class="tile" href="foundations.html">
+      <div class="num">01</div><h3>VPCs, subnets, and IP addresses</h3>
+      <p>Regions, Availability Zones, CIDR math, why subnets get slashed the way they do, reserved addresses, and how a resource actually receives an IP.</p>
+    </a>
+    <a class="tile" href="routing.html">
+      <div class="num">02</div><h3>Routing and security</h3>
+      <p>Route tables, internet gateways, NAT, peering routes, Transit Gateway, plus security groups vs network ACLs.</p>
+    </a>
+    <a class="tile" href="dns.html">
+      <div class="num">03</div><h3>Route 53 and service discovery</h3>
+      <p>Public vs private hosted zones, alias records, and why DNS resolving is not the same as traffic arriving.</p>
+    </a>
+    <a class="tile" href="containers.html">
+      <div class="num">04</div><h3>ECR, ECS, and CloudWatch</h3>
+      <p>Images, task definitions, execution vs task roles, capacity providers, logs, and alarms.</p>
+    </a>
+    <a class="tile" href="terraform.html">
+      <div class="num">05</div><h3>Terraform, annotated</h3>
+      <p>Your real <code>deployment/ecs</code> files read line by line and tied back to the diagrams.</p>
+    </a>
+    <a class="tile" href="simulator.html">
+      <div class="num">06</div><h3>Packet simulator</h3>
+      <p>A rule is broken somewhere in the path. Follow the packet and find which layer stopped it.</p>
+    </a>
+  </div>
+
+  <div class="callout ok">
+    <p><strong>How to use this site:</strong> read Lessons 1–4 in order for the concepts, then
+    Lesson 5 to see the same ideas in the eldia-axis Terraform, then Lesson 6 to test yourself
+    by breaking the architecture on purpose. Finish with the <a href="recap.html">recap</a>.</p>
+  </div>
+
+  <div class="pager">
+    <span></span>
+    <a class="next" href="foundations.html"><small>Next</small>VPCs, subnets, and IP addresses →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="assets/nav.js"></script>
+</body>
+</html>

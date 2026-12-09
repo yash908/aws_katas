@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recap and self-check</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Recap</div>
+  <h1>The whole picture, and how to debug it</h1>
+  <p class="lede">
+    Everything from the lessons on one page, followed by a troubleshooting decision tree and a
+    final quiz.
+  </p>
+
+  <h2>The mental model, one more time</h2>
+  <table>
+    <thead><tr><th>Job</th><th>Who does it</th><th>Question</th><th>Failure looks like</th></tr></thead>
+    <tbody>
+      <tr><td>Name resolution</td><td>Route 53 / Service Discovery</td><td>What address is this name?</td><td><code>NXDOMAIN</code></td></tr>
+      <tr><td>Routing</td><td>Route tables</td><td>Where does the packet go?</td><td>Timeout</td></tr>
+      <tr><td>Filtering</td><td>Security groups / NACLs</td><td>Is it allowed?</td><td>Timeout or refused</td></tr>
+      <tr><td>Authorization</td><td>IAM roles</td><td>May this identity do this?</td><td><code>AccessDenied</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>The running example, end to end</h2>
+  <div class="card">
+    <svg class="topology" viewBox="0 0 900 240" role="img" aria-label="Full request path from client through DNS, load balancer, ECS tasks, ECR, CloudWatch and a peered VPC">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+        </marker>
+      </defs>
+      <rect class="node-box" x="14" y="92" width="118" height="54"></rect>
+      <text x="32" y="114">Client</text>
+      <text class="sub" x="32" y="132">request</text>
+
+      <rect class="node-box" x="168" y="92" width="132" height="54"></rect>
+      <text x="186" y="114">Route 53</text>
+      <text class="sub" x="186" y="132">resolves name</text>
+
+      <rect class="node-box" x="336" y="92" width="140" height="54"></rect>
+      <text x="354" y="114">Load balancer</text>
+      <text class="sub" x="354" y="132">public subnets</text>
+
+      <rect class="node-box" x="512" y="86" width="150" height="66"></rect>
+      <text x="530" y="110">ECS tasks</text>
+      <text class="sub" x="530" y="128">private subnets</text>
+      <text class="sub" x="530" y="144">EC2 + Spot</text>
+
+      <rect class="node-box" x="512" y="16" width="150" height="48"></rect>
+      <text x="530" y="38">ECR</text>
+      <text class="sub" x="530" y="54">image</text>
+
+      <rect class="node-box" x="512" y="176" width="150" height="48"></rect>
+      <text x="530" y="198">CloudWatch</text>
+      <text class="sub" x="530" y="214">logs, metrics</text>
+
+      <rect class="node-box" x="712" y="92" width="174" height="54"></rect>
+      <text x="730" y="114">Service VPC</text>
+      <text class="sub" x="730" y="132">via peering</text>
+
+      <line class="edge" x1="132" y1="119" x2="168" y2="119" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="300" y1="119" x2="336" y2="119" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="476" y1="119" x2="512" y2="119" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="560" y1="86" x2="560" y2="64" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="560" y1="152" x2="560" y2="176" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="662" y1="119" x2="712" y2="119" marker-end="url(#arrow)"></line>
+    </svg>
+  </div>
+
+  <h2>Troubleshooting decision tree</h2>
+  <div class="card">
+    <pre><code>Something is broken. Ask in this order:
+
+1. Does the name resolve?
+   dig api.example.com
+   ├─ no  -> Route 53 record / hosted zone association
+   └─ yes -> continue
+
+2. Is there a path to the address?
+   ├─ public         -> subnet route 0.0.0.0/0 -> internet gateway?
+   ├─ private out    -> subnet route 0.0.0.0/0 -> NAT gateway or VPC endpoint?
+   └─ cross-VPC      -> routes on BOTH sides -> peering / Transit Gateway?
+
+3. Do the rules allow the port?
+   ├─ source security group allowed on the target port?
+   ├─ task SG allows the load balancer's SG (not just a CIDR)?
+   └─ NACL: stateless, so return ports allowed too?
+
+4. Is the target healthy?
+   ├─ ECS task RUNNING and health check passing?
+   ├─ load balancer target group shows healthy?
+   └─ 503 from ELB vs 503 from target? (check the metrics)
+
+5. What do the signals say?
+   ├─ CloudWatch logs for the app
+   ├─ Container Insights CPU / memory
+   └─ alarms on 5XX and unhealthy targets</code></pre>
+  </div>
+
+  <h2>Worked example: running tasks, but users see 503</h2>
+  <p>
+    First decide <strong>who</strong> returned the 503 by comparing
+    <code>HTTPCode_ELB_5XX_Count</code> with <code>HTTPCode_Target_5XX_Count</code> in CloudWatch.
+  </p>
+  <ul>
+    <li>Load balancer generated it: check the listener rules and whether targets are registered.</li>
+    <li>Target generated it: read the application logs for the real reason.</li>
+  </ul>
+  <p>Then walk the load balancer to task path:</p>
+  <ol>
+    <li>With <code>awsvpc</code> networking, the target group must use <strong>IP</strong> targets.</li>
+    <li>Check target health, the health check path and port, and whether the service registered the task.</li>
+    <li>Confirm the task security group allows the app port from the load balancer.</li>
+    <li>Check ECS service events and task health. A task can be RUNNING while the app inside is not ready.</li>
+  </ol>
+
+  <h2>Final self-check</h2>
+
+  <div class="card quiz" data-answer="1">
+    <p class="q">1. What are the four jobs that AWS networking failures usually mix up?</p>
+    <div class="opts">
+      <button>Compute, storage, database, cache</button>
+      <button>Name resolution, routing, filtering, authorization</button>
+      <button>Ingress, egress, NAT, peering</button>
+    </div>
+    <p class="explain">Those four layers are independent, and isolating them makes failures obvious.</p>
+  </div>
+
+  <div class="card quiz" data-answer="2">
+    <p class="q">2. An ECS task will not start and sits in PROVISIONING. Which is the most likely family of causes?</p>
+    <div class="opts">
+      <button>Route 53 has the wrong TTL</button>
+      <button>The load balancer listener uses the wrong protocol</button>
+      <button>Image reference, execution-role permissions, a network path to ECR, or a task size the node cannot fit</button>
+    </div>
+    <p class="explain">PROVISIONING means placement or image pull is failing, not that the app is unhealthy.</p>
+  </div>
+
+  <div class="card quiz" data-answer="0">
+    <p class="q">3. In eldia-axis, why does the ECS stack not manage the VPC routes?</p>
+    <div class="opts">
+      <button>Because <code>create_new_vpc = false</code> — it consumes an existing VPC owned elsewhere</button>
+      <button>Because Terraform cannot manage routes</button>
+      <button>Because routes are only needed in production</button>
+    </div>
+    <p class="explain">The stack attaches to a pre-existing VPC, so its routes and NAT live in whichever stack owns that VPC.</p>
+  </div>
+
+  <div class="card quiz" data-answer="1">
+    <p class="q">4. A private service name resolves but the connection times out. What do you check?</p>
+    <div class="opts">
+      <button>Route 53, because DNS must be wrong</button>
+      <button>Peering or Transit Gateway routes on both sides, then the destination security group</button>
+      <button>The ECR lifecycle policy</button>
+    </div>
+    <p class="explain">Resolution already worked, so the missing piece is a path or a rule.</p>
+  </div>
+
+  <div class="card quiz" data-answer="2">
+    <p class="q">5. Which statement about security groups and network ACLs is correct?</p>
+    <div class="opts">
+      <button>Both are stateless and both must allow return traffic</button>
+      <button>Both are stateful and allow returns automatically</button>
+      <button>Security groups are stateful; network ACLs are stateless and need explicit return rules</button>
+    </div>
+    <p class="explain">This is the single most common filtering mistake.</p>
+  </div>
+
+  <h2>Where to go next</h2>
+  <ul>
+    <li>Replay the <a href="simulator.html">simulator</a> and try to predict the failure before running it.</li>
+    <li>Open your real <code>deployment/ecs</code> files beside Lesson 5 and confirm each block matches.</li>
+    <li>In a sandbox account, create a small VPC, a subnet, and a route table by hand, then break the route on purpose.</li>
+  </ul>
+
+  <div class="pager">
+    <a href="simulator.html"><small>Back</small>← Packet simulator</a>
+    <a class="next" href="index.html"><small>Restart</small>Back to the start →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="assets/nav.js"></script>
+</body>
+</html>

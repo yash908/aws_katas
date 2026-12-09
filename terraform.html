@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 5 — Terraform, annotated</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Lesson 05</div>
+  <h1>Your Terraform, read line by line</h1>
+  <p class="lede">
+    This lesson takes the real files in <code>eldia-axis/deployment/ecs/</code> and explains what
+    each block does, in the same order the concepts were taught. Values are genericised — the real
+    account IDs and VPC IDs are replaced with placeholders.
+  </p>
+
+  <div class="callout">
+    <p><strong>How to read this page.</strong> Each section quotes a real file, then annotates it.
+    If a block is commented out in your repo, it is shown as-is and explained, because the reason
+    it is disabled is itself part of the architecture.</p>
+  </div>
+
+  <h2>1. Provider and backend: where the state lives</h2>
+  <p class="tf-file-tag">deployment/ecs/backend.tf · variables.tf</p>
+
+  <pre><code>terraform {
+  backend "s3" {
+    key    = "terraform/terraform.tfstate"
+    region = "ap-south-1"
+  }
+}</code></pre>
+
+  <p>
+    Terraform state is the record of what has already been created. Keeping it in S3 instead of
+    on a laptop means CI and every engineer share one source of truth and can lock the state
+    during a run. The bucket name comes from an environment variable
+    (<code>BACKEND_CONFIG_BUCKET_UAT</code> / <code>…PROD</code>), so UAT and prod never share
+    state.
+  </p>
+
+  <pre><code># variables.tf
+provider "aws" {
+  region = var.region
+  default_tags {
+    tags = {
+      Environment = var.DEPLOYMENT_ENV
+      Project     = var.project_name
+      pod         = var.business_pod
+      product     = var.business_product
+    }
+  }
+}</code></pre>
+
+  <p>
+    One provider block sets the Region for everything and stamps four tags on every resource it
+    creates. That is why cost reports and resource inventories in AWS can be filtered by
+    <code>Environment</code>, <code>Project</code>, <code>pod</code>, and
+    <code>product</code> without tagging each resource by hand.
+  </p>
+
+  <h2>2. Network inputs: the VPC is external</h2>
+  <p class="tf-file-tag">deployment/ecs/envrc.uat · locally referenced by variables.tf</p>
+
+  <pre><code># envrc.uat (genericised)
+export TF_VAR_create_new_vpc=false
+export TF_VAR_existing_vpc_id="vpc-xxxxxxxxxxxxxxxxx"
+export TF_VAR_public_subnet_ids='[]'
+export TF_VAR_private_subnet_ids='["subnet-xxxxxxxxxxxxxxxxx", "subnet-yyyyyyyyyyyyyyyyy"]'
+export TF_VAR_azs='["ap-south-1a", "ap-south-1b"]'
+export TF_VAR_public_subnets='[]'
+export TF_VAR_private_subnets='["10.0.11.0/24", "10.0.12.0/24"]'
+export TF_VAR_cidr="10.0.0.0/16"
+export TF_VAR_single_nat_gateway=true
+export TF_VAR_one_nat_gateway_per_az=false</code></pre>
+
+  <p>
+    This is the most important thing to understand about eldia-axis networking: it does
+    <strong>not</strong> create its own VPC. <code>create_new_vpc=false</code> means it attaches to
+    a VPC that already exists — <code>existing_vpc_id</code> — and uses two pre-existing private
+    subnets, one per Availability Zone. The empty <code>public_subnets</code> and
+    <code>public_subnet_ids</code> confirm it relies on someone else's public subnets for any
+    internet-facing path.
+  </p>
+
+  <div class="callout">
+    <p><strong>Why this matters when you debug.</strong> Because the VPC and its routes are
+    managed elsewhere, a missing route to the NAT gateway or the ECR endpoints is not in this
+    repository's Terraform. You would look in whichever stack owns the VPC. The ECS stack assumes
+    the network already works.</p>
+  </div>
+
+  <p>
+    <code>single_nat_gateway = true</code> and <code>one_nat_gateway_per_az = false</code> describe
+    a cost-conscious choice: one NAT gateway shared, rather than one per AZ. It is cheaper, and it
+    makes the NAT gateway a single point of failure for outbound traffic, which is a normal
+    tradeoff for non-production environments.
+  </p>
+
+  <h2>3. VPC peering is present but switched off</h2>
+  <p class="tf-file-tag">deployment/ecs/vpc.tf</p>
+
+  <pre><code>resource "aws_vpc_peering_connection" "vpc_peer" {
+  count       = var.provision_vpc_peering == "yes" ? 1 : 0
+  vpc_id      = local.vpc_id
+  peer_vpc_id = var.vpc_peer_id
+  peer_region = var.vpc_peer_region
+}</code></pre>
+
+  <p>
+    This is the VPC-to-VPC connection from Lesson 2. Because
+    <code>provision_vpc_peering = "no"</code> in both <code>envrc</code> files, the
+    <code>count</code> is zero and no peering connection is created today. The block exists so
+    someone can turn peering on by setting three variables.
+  </p>
+
+  <div class="callout warn">
+    <p><strong>A peering connection by itself does nothing.</strong> Even when created, it needs a
+    route in each VPC's route table pointing at the other VPC's CIDR. This resource creates the
+    connection; the routes live with the VPC owner. That is the classic "I created the peering
+    and it still doesn't work" moment.</p>
+  </div>
+
+  <p>
+    The commented-out <code>module "vpc"</code> at the top of the file is the upstream template's
+    option to create a VPC from scratch, including NAT gateways, flow logs, and a default
+    security group. eldia-axis disables it by using an existing VPC. Reading it is still useful
+    because it shows the full set of pieces a VPC needs: subnets, NAT, DNS support, and hostnames.
+  </p>
+
+  <h2>4. Security groups: the firewall rules</h2>
+  <p class="tf-file-tag">deployment/ecs/sg.tf</p>
+
+  <pre><code>resource "aws_security_group" "lb_sg" {
+  name   = "${var.project_name}-${var.DEPLOYMENT_ENV}-lb-sg"
+  vpc_id = local.vpc_id
+
+  ingress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}</code></pre>
+
+  <p>
+    The load balancer's group allows HTTPS from anywhere and allows all outbound. That is normal
+    for a public entry point: it must accept traffic from the internet and forward it inward.
+  </p>
+
+  <pre><code>resource "aws_security_group" "container_sg" {
+  count = length(var.services)
+  name  = "${var.project_name}-${var.DEPLOYMENT_ENV}-${var.services[count.index]}-sg"
+
+  ingress {
+    from_port   = var.service_ports[count.index] == "none" ? 9092 : var.service_ports[count.index]
+    to_port     = var.service_ports[count.index] == "none" ? 9092 : var.service_ports[count.index]
+    protocol    = "tcp"
+    cidr_blocks = setunion(var.public_subnets, var.private_subnets)
+  }
+
+  egress {
+    from_port   = 0
+    to_port   = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}</code></pre>
+
+  <p>
+    <code>count = length(var.services)</code> creates one of these per service, so api and
+    wiremock each get their own firewall. The ingress rule allows the service port from the union
+    of the public and private subnet ranges.
+  </p>
+
+  <div class="callout warn">
+    <p><strong>This is the pattern the lesson told you to avoid.</strong> Allowing an entire CIDR
+    range means anything in those subnets can reach the port. The stronger pattern is to allow the
+    load balancer's security group as the source, so only that load balancer can connect. It is
+    worth knowing which one your deployment uses, and why someone might tighten it later.</p>
+  </div>
+
+  <p>
+    The same file defines security groups for RDS (<code>5432</code>), EFS
+    (<code>2049</code>), RabbitMQ, Redis, and the ECS instances, each gated behind a variable so
+    they only exist when that resource is provisioned.
+  </p>
+
+  <h2>5. ECR: one repository per service</h2>
+  <p class="tf-file-tag">deployment/ecs/ecr.tf</p>
+
+  <pre><code>resource "aws_ecr_repository" "setu_ecr_repo" {
+  count                = var.use_quay_repo == true ? 0 : length(var.services)
+  name                 = "${var.project_name}_${var.DEPLOYMENT_ENV}_${var.services[count.index]}"
+  image_tag_mutability = "MUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+}
+
+resource "aws_ecr_lifecycle_policy" "app_policy" {
+  count      = var.use_quay_repo == true ? 0 : length(var.services)
+  repository = aws_ecr_repository.setu_ecr_repo[count.index].name
+  # ... expire untagged images after 14 days
+}</code></pre>
+
+  <p>
+    Each service gets a repository whose name is built from project, environment, and service, so
+    UAT and prod never collide. The lifecycle policy expires untagged images after 14 days to keep
+    storage cost and clutter down while keeping tagged releases.
+  </p>
+
+  <p>
+    The <code>use_quay_repo</code> flag is an escape hatch: setting it to <code>true</code> skips
+    ECR entirely and pulls from Quay.io instead, using credentials from variables. The default is
+    ECR.
+  </p>
+
+  <h2>6. The ECS cluster and capacity providers</h2>
+  <p class="tf-file-tag">deployment/ecs/ecs_cluster.tf</p>
+
+  <pre><code>resource "aws_ecs_cluster" "setu_ecs_cluster" {
+  name = "${var.project_name}-${var.DEPLOYMENT_ENV}"
+
+  setting {
+    name  = "containerInsights"
+    value = "enabled"
+  }
+}</code></pre>
+
+  <p>
+    <code>containerInsights = enabled</code> is what gives you the CloudWatch metrics from
+    Lesson 4 — CPU, memory, and task counts without installing an agent yourself.
+  </p>
+
+  <p>
+    Below the cluster, the file defines capacity providers. A default on-demand provider and a
+    Spot provider are created per service group, and the cluster lists them. The
+    <code>create_spot_asg</code> variable decides whether the Spot providers exist, which is why
+    prod can fall back to on-demand simply by setting it to false.
+  </p>
+
+  <h2>7. The ECS service: placement, networking, rolling deploys</h2>
+  <p class="tf-file-tag">deployment/ecs/ecs_service.tf</p>
+
+  <pre><code>resource "aws_ecs_service" "setu_ecs_service" {
+  count         = length(var.services)
+  name          = "${var.project_name}-${var.DEPLOYMENT_ENV}-${var.services[count.index]}"
+  launch_type   = null
+  cluster       = aws_ecs_cluster.setu_ecs_cluster.arn
+  task_definition = "${var.project_name}-${var.DEPLOYMENT_ENV}-${var.services[count.index]}-task"
+  desired_count = var.nr_tasks[count.index]
+  enable_execute_command = true
+
+  dynamic "capacity_provider_strategy" {
+    for_each = var.create_spot_asg ? [var.use_spot_capacity_provider[count.index]] : [false]
+    content {
+      capacity_provider = capacity_provider_strategy.value ? aws_ecs_capacity_provider.setu_ecs_spot_capacity_provider[0].name
+                                                          : aws_ecs_capacity_provider.setu_ecs_capacity_provider.name
+      weight = 100
+    }
+  }
+
+  network_configuration {
+    subnets         = local.private_subnet_ids
+    security_groups = [aws_security_group.container_sg[count.index].id]
+  }
+
+  ordered_placement_strategy { type = "spread"  field = "attribute:ecs.availability-zone" }
+  ordered_placement_strategy { type = "binpack" field = "memory" }
+}</code></pre>
+
+  <p>
+    This one block contains almost everything from the earlier lessons. Read it in pieces:
+  </p>
+  <ul>
+    <li><code>launch_type = null</code> with a capacity provider strategy means tasks always run
+    through a capacity provider, so ECS can scale the cluster in and out, not just place tasks.</li>
+    <li><code>network_configuration</code> puts tasks in the <strong>private subnets</strong> and
+    attaches the container security group. This is where "the task has no public IP" comes from.</li>
+    <li><code>spread</code> then <code>binpack</code> is the placement order: first spread across
+    Availability Zones for resilience, then pack tightly by memory so idle nodes can be reclaimed.</li>
+    <li><code>enable_execute_command = true</code> turns on ECS Exec, so you can open a shell inside
+    a running task for debugging instead of using SSH.</li>
+  </ul>
+
+  <h2>8. The task definition: image, roles, health, logs</h2>
+  <p class="tf-file-tag">deployment/ecs/ecs_task_definition.tf</p>
+
+  <pre><code>resource "aws_ecs_task_definition" "ecs_task_definition" {
+  count              = length(var.services)
+  family             = "${var.project_name}-${var.DEPLOYMENT_ENV}-${var.services[count.index]}-task"
+  network_mode       = "awsvpc"
+  execution_role_arn = aws_iam_role.task_execution_role.arn
+  task_role_arn      = aws_iam_role.task_role.arn
+  cpu                = var.service_cpu[count.index]
+  memory             = var.service_memory[count.index]
+
+  container_definitions = jsonencode([
+    {
+      name    = "${var.project_name}-${var.DEPLOYMENT_ENV}-${var.services[count.index]}-container"
+      image   = "${aws_ecr_repository.setu_ecr_repo[count.index].repository_url}:latest"
+      essential = true
+      portMappings = [{
+        containerPort = tonumber(var.service_ports[count.index])
+        hostPort      = tonumber(var.service_ports[count.index])
+      }]
+      healthCheck = {
+        command     = ["CMD-SHELL", var.container_healthcheck_command[count.index]]
+        interval    = 30
+        timeout     = 5
+        retries     = 5
+        startPeriod = 30
+      }
+      environment = [ /* KAFKA_* settings come from envrc */ ]
+    }
+  ])
+}</code></pre>
+
+  <p>
+    Points to notice:
+  </p>
+  <ul>
+    <li><code>network_mode = "awsvpc"</code> is what gives each task its own ENI and private IP.</li>
+    <li>The two roles are both wired here — the execution role for image and logs, the task role
+    for application calls. This is the same distinction from Lesson 4, made concrete.</li>
+    <li>The image reference ends in <code>:latest</code>, and the repository is
+    <code>MUTABLE</code>, so a redeploy is what actually replaces the running code. That matches
+    the deployment warning earlier.</li>
+    <li>The <code>healthCheck</code> runs the per-service command from
+    <code>TF_VAR_container_healthcheck_command</code>. For api that is a localhost probe; for
+    wiremock it hits the admin health endpoint.</li>
+  </ul>
+
+  <div class="callout ok">
+    <p><strong>Where to look when a task will not start.</strong> In order: is the image reference
+    valid, does the execution role allow ECR pull, can the task reach ECR from its private subnet,
+    and is the requested CPU/memory placeable on the node type? The eldia-axis envrc comments show
+    this last one biting in practice — a 2,048&nbsp;MiB request on a node that exposes about
+    1,834&nbsp;MiB leaves the task stuck in <code>PROVISIONING</code>.</p>
+  </div>
+
+  <h2>9. CloudWatch alarms and notifications</h2>
+  <p class="tf-file-tag">deployment/ecs/alb.tf · envrc.uat thresholds</p>
+
+  <p>
+    The threshold variables in <code>envrc.uat</code> define the alerting posture:
+    <code>max_5xx_errors</code>, <code>max_unhealthy_instances</code>,
+    <code>max_db_cpu_usage</code>, CPU and memory utilisation bands, and so on. The commented-out
+    alarm in <code>alb.tf</code> shows the shape: a
+    <code>aws_cloudwatch_metric_alarm</code> on <code>HTTPCode_ELB_5XX_Count</code> with the
+    namespace <code>AWS/ApplicationELB</code>, comparing against
+    <code>var.max_5xx_errors</code>.
+  </p>
+
+  <div class="callout">
+    <p>Alarms matter because they turn a raw metric into an action. An alarm on 5XX count wired to
+    an SNS topic is what pages a human before users start complaining — the same signal the
+    simulator uses to distinguish a load balancer error from a target error.</p>
+  </div>
+
+  <h2>Check yourself</h2>
+
+  <div class="card quiz" data-answer="1">
+    <p class="q">1. eldia-axis sets <code>create_new_vpc = false</code>. What follows from that?</p>
+    <div class="opts">
+      <button>It creates a fresh VPC in its own state file</button>
+      <button>It attaches to an existing VPC, so VPC routes are managed outside this stack</button>
+      <button>It uses no subnets at all</button>
+    </div>
+    <p class="explain">The ECS stack consumes an existing VPC and subnets; the routes and NAT belong to whoever owns that VPC.</p>
+  </div>
+
+  <div class="card quiz" data-answer="2">
+    <p class="q">2. The <code>aws_vpc_peering_connection</code> resource exists but no peering is created. Why?</p>
+    <div class="opts">
+      <button>Terraform cannot create peering in ap-south-1</button>
+      <button>The resource is deprecated</button>
+      <button><code>provision_vpc_peering = "no"</code>, so the count is zero</button>
+    </div>
+    <p class="explain">The variable gates the resource. Setting it to "yes" and filling the peer variables would create it — and you would still need routes on both sides.</p>
+  </div>
+
+  <div class="card quiz" data-answer="0">
+    <p class="q">3. Which line in the service block keeps tasks off the public internet?</p>
+    <div class="opts">
+      <button><code>network_configuration { subnets = local.private_subnet_ids }</code></button>
+      <button><code>enable_execute_command = true</code></button>
+      <button><code>ordered_placement_strategy { type = "spread" }</code></button>
+    </div>
+    <p class="explain">Placing the task in private subnets, with no public IP, is what removes direct inbound reachability.</p>
+  </div>
+
+  <div class="pager">
+    <a href="containers.html"><small>Back</small>← Lesson 4: ECS, ECR, CloudWatch</a>
+    <a class="next" href="simulator.html"><small>Next</small>Lesson 6: Packet simulator →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="assets/nav.js"></script>
+</body>
+</html>

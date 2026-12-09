@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 2 — Routing and security</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Lesson 02</div>
+  <h1>Routing and security: how packets move and what stops them</h1>
+  <p class="lede">
+    A route table decides where a packet goes. Security groups and network ACLs decide whether
+    it is allowed. They are independent, and a failure in either looks almost the same from
+    the outside — a timeout.
+  </p>
+
+  <h2>Route tables</h2>
+  <p>
+    Every subnet is associated with exactly one route table. The table is a list of
+    destination-and-next-hop pairs. When a packet leaves a resource, the sending subnet's route
+    table picks the most specific matching route.
+  </p>
+
+  <table>
+    <thead><tr><th>Destination</th><th>Next hop / target</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>10.0.0.0/16</code></td><td>local</td><td>Anything inside the VPC is delivered directly. This route always exists and cannot be removed.</td></tr>
+      <tr><td><code>0.0.0.0/0</code></td><td>Internet gateway</td><td>Path to and from the internet. Makes the subnet effectively public.</td></tr>
+      <tr><td><code>0.0.0.0/0</code></td><td>NAT gateway</td><td>Outbound-only internet. Private resources can start connections; the internet cannot start one back.</td></tr>
+      <tr><td><code>10.20.0.0/16</code></td><td>VPC peering connection</td><td>Traffic toward a second VPC that is peered with this one.</td></tr>
+      <tr><td><code>10.20.0.0/16</code></td><td>Transit Gateway</td><td>Traffic toward many VPCs through a hub.</td></tr>
+      <tr><td><code>pl-xxxx</code></td><td>VPC endpoint (gateway)</td><td>Sends traffic for a service's prefix list to a private endpoint, keeping it off the internet.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <p><strong>Most specific route wins.</strong> If the table has both <code>0.0.0.0/0 → IGW</code>
+    and <code>10.20.0.0/16 → peering</code>, traffic to <code>10.20.5.10</code> matches the
+    <code>/16</code> because it is more specific. This is how private paths coexist with general
+    internet routing.</p>
+  </div>
+
+  <h3>Internet gateway vs NAT gateway</h3>
+  <div class="grid two">
+    <div class="card">
+      <h3>Internet gateway</h3>
+      <p class="small">Attached once to the VPC. A subnet's route table sends <code>0.0.0.0/0</code>
+      to it. Resources need a public address and an allowing rule to be reachable inbound.</p>
+    </div>
+    <div class="card">
+      <h3>NAT gateway</h3>
+      <p class="small">Sits in a <em>public</em> subnet with an Elastic IP. A private subnet's
+      route table sends <code>0.0.0.0/0</code> to it. It lets private resources reach out, but
+      never lets the internet start a connection in.</p>
+    </div>
+  </div>
+
+  <h3>VPC peering vs Transit Gateway</h3>
+  <table>
+    <thead><tr><th></th><th>VPC peering</th><th>Transit Gateway</th></tr></thead>
+    <tbody>
+      <tr><td>Connects</td><td>Two VPCs (or a VPC and an account)</td><td>A hub for many VPCs and on-premises networks</td></tr>
+      <tr><td>Transitive?</td><td><strong>No.</strong> A↔B and B↔C does not give A↔C</td><td><strong>Yes.</strong> Hub routes can pass traffic through</td></tr>
+      <tr><td>Route needed on</td><td>Both VPCs, each pointing at the other's CIDR</td><td>Each attachment, plus route tables on the hub</td></tr>
+      <tr><td>Good for</td><td>A small, fixed set of VPCs</td><td>Growth, centralised egress, segmentation, inspection</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <p><strong>Peering never shares the internet.</strong> If VPC&nbsp;A is peered to VPC&nbsp;B,
+    resources in B cannot use A's NAT gateway or internet gateway. Each VPC needs its own path
+    to the internet.</p>
+  </div>
+
+  <h2>Security groups vs network ACLs</h2>
+  <p>
+    These are the two firewalls in AWS, and they work differently in a way that trips people up.
+  </p>
+
+  <table>
+    <thead><tr><th></th><th>Security group</th><th>Network ACL</th></tr></thead>
+    <tbody>
+      <tr><td>Attaches to</td><td>A network interface (load balancer, instance, task ENI)</td><td>A subnet</td></tr>
+      <tr><td>State</td><td><strong>Stateful</strong> — replies are allowed automatically</td><td><strong>Stateless</strong> — you must allow both directions</td></tr>
+      <tr><td>Rules</td><td>Allow only</td><td>Allow and deny, evaluated in order by number</td></tr>
+      <tr><td>Default</td><td>Denies all inbound, allows all outbound</td><td>Allows all, until you add restrictive rules</td></tr>
+      <tr><td>Referencing</td><td>Can reference another security group as a source</td><td>Works on CIDR ranges only</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout ok">
+    <p><strong>The pattern worth copying:</strong> allow the load balancer's security group as
+    the <em>source</em> for the task's port. Then tasks accept traffic only from that load
+    balancer, not from an entire CIDR range, and the rule keeps working as addresses change.</p>
+  </div>
+
+  <h3>The classic NACL mistake</h3>
+  <p>
+    You allow inbound HTTPS on port 443 in a network ACL, and the request still times out. With a
+    stateless ACL you also need an outbound rule for the ephemeral return ports, typically
+    <code>1024–65535</code>. Security groups would have handled that automatically.
+  </p>
+
+  <h2>Putting it together: reachability needs all three</h2>
+  <p>
+    For a connection to succeed, three things must be true at once. Remove any one and the
+    connection fails, usually as a timeout.
+  </p>
+
+  <div class="card">
+    <svg class="topology" viewBox="0 0 880 200" role="img" aria-label="Three conditions required for connectivity: a route, an allowing security rule, and a healthy target">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+        </marker>
+      </defs>
+      <rect class="node-box" x="20" y="60" width="240" height="70"></rect>
+      <text x="40" y="88">1. Route exists</text>
+      <text class="sub" x="40" y="108">the subnet can reach the destination</text>
+
+      <rect class="node-box" x="320" y="60" width="240" height="70"></rect>
+      <text x="340" y="88">2. Rule allows it</text>
+      <text class="sub" x="340" y="108">security group / NACL permits the port</text>
+
+      <rect class="node-box" x="620" y="60" width="240" height="70"></rect>
+      <text x="640" y="88">3. Target is healthy</text>
+      <text class="sub" x="640" y="108">something is listening and passing checks</text>
+
+      <line class="edge" x1="260" y1="95" x2="320" y2="95" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="560" y1="95" x2="620" y2="95" marker-end="url(#arrow)"></line>
+    </svg>
+  </div>
+
+  <h2>Check yourself</h2>
+
+  <div class="card quiz" data-answer="1">
+    <p class="q">1. VPC A and VPC B are peered. Can a resource in B reach the internet through A's NAT gateway?</p>
+    <div class="opts">
+      <button>Yes, once the peering routes are added</button>
+      <button>No — peering does not share gateways or transitive internet access</button>
+      <button>Yes, if B's security group allows it</button>
+    </div>
+    <p class="explain">Peering is a direct path between the two VPCs only. Internet access and NAT are not shared across the peering.</p>
+  </div>
+
+  <div class="card quiz" data-answer="2">
+    <p class="q">2. Inbound HTTPS works, but replies are dropped. Which control is most likely misconfigured?</p>
+    <div class="opts">
+      <button>The security group, because it is stateless</button>
+      <button>Route 53, because DNS must resolve both directions</button>
+      <button>The network ACL, because it is stateless and needs an outbound rule for return ports</button>
+    </div>
+    <p class="explain">Security groups are stateful and allow replies automatically. NACLs are stateless, so return traffic must be allowed explicitly.</p>
+  </div>
+
+  <div class="card quiz" data-answer="0">
+    <p class="q">3. A route table has <code>0.0.0.0/0 → IGW</code> and <code>10.20.0.0/16 → peering</code>. Where does traffic to <code>10.20.5.10</code> go?</p>
+    <div class="opts">
+      <button>Through the peering connection — the more specific route wins</button>
+      <button>To the internet gateway, because default routes win</button>
+      <button>It is dropped as ambiguous</button>
+    </div>
+    <p class="explain">AWS uses the longest-prefix match, so the /16 route beats the /0 route.</p>
+  </div>
+
+  <div class="pager">
+    <a href="foundations.html"><small>Back</small>← Lesson 1: VPCs and IPs</a>
+    <a class="next" href="dns.html"><small>Next</small>Lesson 3: Route 53 →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="assets/nav.js"></script>
+</body>
+</html>

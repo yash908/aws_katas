@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packet simulator — break it and find out where</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Interactive</div>
+  <h1>Packet simulator: break something, watch where it stops</h1>
+  <p class="lede">
+    One request travels across the architecture. Each control below is a real thing that can be
+    missing. Turn one off, run the trace, and see which layer stops the packet and why.
+  </p>
+
+  <div class="card">
+    <div class="btn-row" style="margin-bottom:12px">
+      <button class="btn" id="run-trace">Run trace</button>
+      <button class="btn ghost" id="reset-all">Reset to healthy</button>
+      <span class="pill" id="status-pill">idle</span>
+    </div>
+    <div class="btn-row">
+      <span class="small muted nowrap" style="margin-right:4px">Presets:</span>
+      <button class="btn ghost small" data-preset="healthy">All healthy</button>
+      <button class="btn ghost small" data-preset="dns">Name does not resolve</button>
+      <button class="btn ghost small" data-preset="timeout">DNS ok, request times out</button>
+      <button class="btn ghost small" data-preset="pull">Task cannot pull image</button>
+      <button class="btn ghost small" data-preset="503">503 from the target</button>
+      <button class="btn ghost small" data-preset="peer">Private service unreachable</button>
+      <button class="btn ghost small" data-preset="return">No return path</button>
+    </div>
+  </div>
+
+  <div class="grid two" style="align-items:start">
+    <div class="card">
+      <h3 style="margin-top:0">The path</h3>
+      <svg class="topology" viewBox="0 0 950 420" role="img" aria-label="Topology from client through Route 53, load balancer, ECS tasks, ECR, CloudWatch, and peering to a service in a second VPC">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+          </marker>
+        </defs>
+
+        <path id="e1" class="edge" d="M140,200 C152,200 156,110 170,110"></path>
+        <path id="e2" class="edge" d="M140,216 L170,216"></path>
+        <path id="e3" class="edge" d="M300,208 L360,208"></path>
+        <path id="e4" class="edge" d="M470,180 C510,150 552,104 600,90"></path>
+        <path id="e5" class="edge" d="M470,262 C512,292 552,334 600,330"></path>
+        <path id="e6" class="edge" d="M510,220 L600,212"></path>
+        <path id="e7" class="edge" d="M730,208 L790,208"></path>
+        <path id="e8" class="edge" d="M790,236 C710,300 560,340 470,268" stroke-dasharray="6 5"></path>
+
+        <rect id="n-client" class="node-box" x="20" y="180" width="120" height="56"></rect>
+        <text x="36" y="203">Client</text>
+        <text class="sub" x="36" y="221">browser / app</text>
+
+        <rect id="n-dns" class="node-box" x="170" y="82" width="130" height="56"></rect>
+        <text x="186" y="105">Route 53</text>
+        <text class="sub" x="186" y="123">private &amp; public zones</text>
+
+        <rect id="n-alb" class="node-box" x="170" y="180" width="130" height="56"></rect>
+        <text x="186" y="203">Load balancer</text>
+        <text class="sub" x="186" y="221">public entry point</text>
+
+        <rect id="n-ecs" class="node-box" x="360" y="172" width="150" height="76"></rect>
+        <text x="378" y="198">ECS task</text>
+        <text class="sub" x="378" y="216">private subnet</text>
+        <text class="sub" x="378" y="232">awsvpc, own IP</text>
+
+        <rect id="n-ecr" class="node-box" x="600" y="62" width="130" height="56"></rect>
+        <text x="616" y="85">ECR</text>
+        <text class="sub" x="616" y="103">container image</text>
+
+        <rect id="n-cw" class="node-box" x="600" y="302" width="130" height="56"></rect>
+        <text x="616" y="325">CloudWatch</text>
+        <text class="sub" x="616" y="343">logs &amp; metrics</text>
+
+        <rect id="n-peer" class="node-box" x="600" y="180" width="130" height="56"></rect>
+        <text x="616" y="203">VPC peering</text>
+        <text class="sub" x="616" y="221">private path</text>
+
+        <rect id="n-svc" class="node-box" x="790" y="180" width="140" height="56"></rect>
+        <text x="806" y="203">Service VPC</text>
+        <text class="sub" x="806" y="221">private service</text>
+
+        <circle id="packet" class="pkt" cx="-20" cy="-20" r="6"></circle>
+      </svg>
+      <p class="small muted">
+        Solid arrows are the forward path; the dashed curve is the return trip. The packet only
+        moves as far as the first broken layer allows.
+      </p>
+    </div>
+
+    <div>
+      <div class="card">
+        <h3 style="margin-top:0">Controls</h3>
+        <p class="small muted" style="margin-top:0">Each toggle represents something that either exists or does not.</p>
+        <div class="sim-controls" id="controls"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Result</h3>
+        <div class="verdict" id="verdict">
+          <div class="head">Ready</div>
+          <small>Press “Run trace” to send the packet through.</small>
+        </div>
+        <div id="hop-log" class="small" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>The layer order to check</h2>
+  <table>
+    <thead><tr><th>#</th><th>Layer</th><th>Question</th><th>Typical failure</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Name resolution</td><td>Does the name resolve?</td><td><code>NXDOMAIN</code> or wrong record</td></tr>
+      <tr><td>2</td><td>Route</td><td>Is there a path to the address?</td><td>Timeout, no response</td></tr>
+      <tr><td>3</td><td>Filtering</td><td>Do the rules allow the port?</td><td>Timeout or connection refused</td></tr>
+      <tr><td>4</td><td>Service health</td><td>Is a target listening and healthy?</td><td>503 from the load balancer</td></tr>
+      <tr><td>5</td><td>Signals</td><td>What do logs and metrics say?</td><td>Missing logs, error spikes</td></tr>
+    </tbody>
+  </table>
+
+  <div class="pager">
+    <a href="terraform.html"><small>Back</small>← Lesson 5: Terraform</a>
+    <a class="next" href="recap.html"><small>Next</small>Recap and self-check →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="assets/nav.js"></script>
+<script src="assets/sim.js"></script>
+</body>
+</html>

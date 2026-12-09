@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 1 — VPCs, subnets, and IP addresses</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Lesson 01</div>
+  <h1>VPCs, subnets, and where IP addresses come from</h1>
+  <p class="lede">
+    This lesson answers the questions people hit first: what is a VPC, what is a subnet,
+    why does a CIDR look like <code>10.0.0.0/16</code>, why is my subnet <code>/24</code>,
+    and how does a resource actually receive an IP address?
+  </p>
+
+  <h2>Region, Availability Zone, VPC, subnet</h2>
+  <p>
+    These are nested scopes. Each one narrows where your resources live physically and
+    logically.
+  </p>
+
+  <table>
+    <thead><tr><th>Scope</th><th>What it is</th><th>In the eldia-axis example</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Region</strong></td><td>A separate geographic cluster of data centers</td><td><code>ap-south-1</code> (Mumbai)</td></tr>
+      <tr><td><strong>Availability Zone</strong></td><td>One or more isolated data centers within a Region</td><td><code>ap-south-1a</code>, <code>ap-south-1b</code></td></tr>
+      <tr><td><strong>VPC</strong></td><td>Your own private network inside one Region</td><td>CIDR <code>10.0.0.0/16</code></td></tr>
+      <tr><td><strong>Subnet</strong></td><td>A slice of the VPC's address range, in exactly one AZ</td><td><code>10.0.11.0/24</code>, <code>10.0.12.0/24</code></td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <p>A subnet cannot span two Availability Zones. That is why highly available designs create
+    at least two subnets, one per AZ, and why an ECS service with two tasks in two AZs survives
+    the loss of one data center.</p>
+  </div>
+
+  <h2>Why IP addressing is the foundation</h2>
+  <p>
+    Every subnet is a numeric range. Everything else — routes, security rules, peering — refers
+    to those ranges. If two networks overlap, or a route points at a range that contains no
+    resource, nothing downstream can fix it. So it is worth being comfortable with CIDR
+    notation before anything else.
+  </p>
+
+  <h3>Reading a CIDR block</h3>
+  <p>
+    A CIDR block is an address plus a prefix length: <code>10.0.0.0/16</code>. The
+    <code>/16</code> says how many leading bits are fixed; the rest are free to assign.
+  </p>
+
+  <table>
+    <thead><tr><th>CIDR</th><th>Fixed bits</th><th>Size</th><th>Typical use</th></tr></thead>
+    <tbody>
+      <tr><td><code>/16</code></td><td>16</td><td>65,536 addresses</td><td>One VPC</td></tr>
+      <tr><td><code>/20</code></td><td>20</td><td>4,096 addresses</td><td>A large subnet or a smaller VPC</td></tr>
+      <tr><td><code>/24</code></td><td>24</td><td>256 addresses</td><td>One subnet</td></tr>
+      <tr><td><code>/28</code></td><td>28</td><td>16 addresses</td><td>Small dedicated subnet</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    Each step you add to the prefix halves the size: <code>/16</code> → <code>/17</code> halves,
+    <code>/17</code> → <code>/18</code> halves again. So a <code>/16</code> VPC carved into
+    <code>/24</code> subnets contains 256 subnets, each with 256 addresses.
+  </p>
+
+  <h3>Try it: the CIDR calculator</h3>
+  <div class="card">
+    <label class="field" for="cidr-input">CIDR block</label>
+    <input id="cidr-input" type="text" value="10.0.11.0/24" spellcheck="false" autocomplete="off">
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn" id="cidr-go">Inspect</button>
+      <button class="btn ghost" data-cidr="10.0.0.0/16">10.0.0.0/16</button>
+      <button class="btn ghost" data-cidr="10.0.11.0/24">10.0.11.0/24</button>
+      <button class="btn ghost" data-cidr="10.20.0.0/16">10.20.0.0/16</button>
+    </div>
+    <div class="cidr-out" id="cidr-out" style="margin-top:14px"></div>
+  </div>
+
+  <div class="callout warn">
+    <p><strong>The five reserved addresses.</strong> In every AWS subnet, five IPs are
+    unavailable. For <code>10.0.11.0/24</code> that means <code>10.0.11.0</code> (network),
+    <code>10.0.11.1</code> (VPC router), <code>10.0.11.2</code> (DNS) and
+    <code>10.0.11.3</code> (future) are taken, plus the broadcast address
+    <code>10.0.11.255</code>. So a <code>/24</code> yields <strong>251 usable addresses</strong>,
+    not 256. This is why "my subnet is full" can be true long before the math suggests.</p>
+  </div>
+
+  <h2>How a resource gets an IP address</h2>
+  <p>
+    This is the question behind "why is the IP created?". When something starts in a subnet,
+    AWS allocates it a private IP from that subnet's range. Nothing invented a global address;
+    it was carved out of the block you defined.
+  </p>
+
+  <div class="card">
+    <svg class="topology" viewBox="0 0 880 260" role="img" aria-label="A subnet range with addresses handed out to an ENI, a task and an RDS instance">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+        </marker>
+      </defs>
+      <rect class="node-box" x="16" y="40" width="300" height="180"></rect>
+      <text x="36" y="66">Subnet 10.0.11.0/24</text>
+      <text class="sub" x="36" y="86">.0 network · .1 router · .2 DNS · .3 reserved</text>
+
+      <rect class="node-box" x="360" y="30" width="230" height="54"></rect>
+      <text x="380" y="52">ENI (network interface)</text>
+      <text class="sub" x="380" y="70">gets 10.0.11.10</text>
+
+      <rect class="node-box" x="360" y="104" width="230" height="54"></rect>
+      <text x="380" y="126">ECS task</text>
+      <text class="sub" x="380" y="144">gets 10.0.11.24</text>
+
+      <rect class="node-box" x="360" y="178" width="230" height="54"></rect>
+      <text x="380" y="200">RDS instance</text>
+      <text class="sub" x="380" y="218">gets 10.0.11.31</text>
+
+      <rect class="node-box" x="632" y="104" width="228" height="54"></rect>
+      <text x="652" y="126">Allocator</text>
+      <text class="sub" x="652" y="144">hands out free addresses</text>
+
+      <line class="edge" x1="316" y1="90" x2="360" y2="57" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="316" y1="130" x2="360" y2="131" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="316" y1="180" x2="360" y2="205" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="590" y1="131" x2="632" y2="131" marker-end="url(#arrow)"></line>
+    </svg>
+    <p class="small muted">Each resource gets a private address from the subnet range. Five addresses are reserved before any of this happens.</p>
+  </div>
+
+  <h3>Private IP, public IP, Elastic IP, NAT EIP</h3>
+  <table>
+    <thead><tr><th>Address kind</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Private IP</strong></td><td>An address inside the VPC range, such as <code>10.0.11.24</code>. Every instance and task has one.</td></tr>
+      <tr><td><strong>Public IP</strong></td><td>An internet-routable address assigned to a resource, which can change when it restarts.</td></tr>
+      <tr><td><strong>Elastic IP</strong></td><td>A static public address you own and can reassign. Used for NAT gateways and fixed entry points.</td></tr>
+      <tr><td><strong>NAT EIP</strong></td><td>The Elastic IP on a NAT gateway. Traffic from private subnets appears to the internet to come from this address.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <p><strong>Why a public IP alone is not enough.</strong> The route table also has to send
+    <code>0.0.0.0/0</code> to an internet gateway, and a security group has to allow the
+    traffic. An address, a route, and a rule are three separate things.</p>
+  </div>
+
+  <h2>Fargate vs EC2+Spot for ECS tasks</h2>
+  <p>
+    With <code>awsvpc</code> networking, each task receives its own network interface and its
+    own private IP from the subnet — whether it runs on Fargate or on EC2 instances. The
+    eldia-axis deployment runs tasks on <strong>EC2 instances in an Auto Scaling group with
+    Spot capacity providers</strong>, not Fargate. The key consequence is density: one small
+    instance can hold only so many task interfaces, which is why the deployment tunes node
+    size carefully.
+  </p>
+
+  <div class="callout">
+    <p>In the eldia-axis UAT config, <code>instance_type = "c8g.medium"</code> exposes roughly
+    1,834&nbsp;MiB of usable memory to ECS. A task requesting 2,048&nbsp;MiB can never be placed
+    and sits in <code>PROVISIONING</code>. That is an IP-and-capacity lesson, not an
+    application bug.</p>
+  </div>
+
+  <h2>Why overlapping CIDRs break connectivity</h2>
+  <p>
+    Two VPCs can only be joined by peering if their ranges do not overlap. If both use
+    <code>10.0.0.0/16</code>, a router cannot tell which side an address like
+    <code>10.0.11.5</code> belongs to. Most organisations give each VPC a distinct block, for
+    example the application VPC on <code>10.0.0.0/16</code> and a services VPC on
+    <code>10.20.0.0/16</code>.
+  </p>
+
+  <h2>Check yourself</h2>
+
+  <div class="card quiz" data-answer="1">
+    <p class="q">1. How many usable IP addresses does a <code>/24</code> subnet provide?</p>
+    <div class="opts">
+      <button>256</button>
+      <button>251</button>
+      <button>254</button>
+    </div>
+    <p class="explain">Five addresses are reserved in every subnet: network, VPC router, DNS, a reserved address, and broadcast. 256 − 5 = 251.</p>
+  </div>
+
+  <div class="card quiz" data-answer="2">
+    <p class="q">2. A subnet is "public" because…</p>
+    <div class="opts">
+      <button>it was named public in the console</button>
+      <button>it contains an internet gateway object</button>
+      <button>its route table sends traffic to an internet gateway, and resources can have a public address</button>
+    </div>
+    <p class="explain">Public vs private is a routing and addressing fact, not a label.</p>
+  </div>
+
+  <div class="card quiz" data-answer="0">
+    <p class="q">3. Two VPCs both use <code>10.0.0.0/16</code>. Can you peer them?</p>
+    <div class="opts">
+      <button>No — the ranges overlap, so routes cannot be distinguished</button>
+      <button>Yes — peering ignores CIDRs</button>
+      <button>Yes — if you use different subnets inside them</button>
+    </div>
+    <p class="explain">Overlapping ranges make routing ambiguous. Re-IP one side or use a hub design with non-overlapping blocks.</p>
+  </div>
+
+  <div class="pager">
+    <a href="index.html"><small>Back</small>← Start</a>
+    <a class="next" href="routing.html"><small>Next</small>Routing and security →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="assets/nav.js"></script>
+<script src="assets/cidr.js"></script>
+</body>
+</html>
