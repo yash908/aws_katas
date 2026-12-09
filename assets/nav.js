@@ -33,38 +33,92 @@
 
   var STORE_KEY = "afg.v2.";
 
+  var THEME_KEY = "afg.theme";
+
+  function themeLabel(btn) {
+    var dark = document.documentElement.getAttribute("data-theme") === "dark";
+    btn.textContent = dark ? "Light" : "Dark";
+    btn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+  }
+
+  function readDone() {
+    var out = {};
+    try {
+      var raw = JSON.parse(localStorage.getItem("afg.course.v1") || "{}");
+      (raw.done || []).forEach(function (k) { out[k] = true; });
+    } catch (e) { /* ignore */ }
+    return out;
+  }
+
+  /* The sidebar is the table of contents: units, their steps, reference, theme. */
   function buildNav() {
     var host = document.getElementById("site-nav");
     if (!host) return;
-    var html = '<a class="brand" href="' + ROOT + 'index.html">AWS <span>Field Guide</span></a>';
-    var i, p, cls;
 
-    for (i = 0; i < PAGES.length; i++) {
-      p = PAGES[i];
-      cls = p.href === HERE ? "link active" : "link";
-      html += '<a class="' + cls + '" href="' + ROOT + p.href + '">' + p.label + "</a>";
+    var course = window.COURSE || null;
+    var done = readDone();
+    var total = 0, doneCount = 0;
+    var html = "";
+
+    if (course) {
+      course.units.forEach(function (u) {
+        u.steps.forEach(function (st) {
+          total++;
+          if (done[u.id + "#" + st.id]) doneCount++;
+        });
+      });
     }
 
-    var more = "";
-    for (i = 0; i < MORE.length; i++) {
-      p = MORE[i];
-      cls = p.href === HERE ? ' style="color:var(--ink);background:var(--panel-2)"' : "";
-      more += '<a href="' + ROOT + p.href + '"' + cls + ">" + p.label + "</a>";
+    html += '<div class="side-head">' +
+      '<a class="brand" href="' + ROOT + 'index.html">AWS <span>Field Guide</span></a>' +
+      '<div class="side-progress"><span>' + doneCount + " / " + total + " done</span>" +
+      '<i style="width:' + (total ? Math.round((doneCount / total) * 100) : 0) + '%"></i></div>' +
+      "</div>";
+
+    html += '<nav class="side-units" aria-label="Course">';
+    if (course) {
+      course.units.forEach(function (u, ui) {
+        var isCurrent = u.page === HERE;
+        var udone = 0;
+        u.steps.forEach(function (st) { if (done[u.id + "#" + st.id]) udone++; });
+        html += '<details class="side-unit' + (isCurrent ? " is-current" : "") + '"' + (isCurrent ? " open" : "") + ">" +
+          '<summary><span class="su-n">' + (ui < 9 ? "0" : "") + (ui + 1) + "</span>" +
+          '<span class="su-t">' + esc(String(u.label).replace(/^Unit \d+ · /, "")) + "</span>" +
+          '<span class="su-c">' + udone + "/" + u.steps.length + "</span></summary>";
+        html += '<ol class="side-steps">';
+        u.steps.forEach(function (st, si) {
+          var k = u.id + "#" + st.id;
+          var active = u.page === HERE && (location.hash ? location.hash === "#" + st.id : si === 0);
+          html += '<li><a class="side-step' + (done[k] ? " is-done" : "") + (active ? " is-active" : "") +
+            '" href="' + ROOT + u.page + "#" + st.id + '">' +
+            '<span class="ss-n">' + (si + 1) + "</span>" + esc(st.title) + "</a></li>";
+        });
+        html += "</ol></details>";
+      });
     }
-    html += '<details class="nav-more"><summary>Reference ▾</summary>' +
-            '<div class="menu">' + more + "</div></details>";
-    html += '<button class="search-btn" type="button" aria-label="Search the guide">' +
-            "Search <kbd>⌘K</kbd></button>";
+    html += "</nav>";
+
+    html += '<div class="side-foot">' +
+      '<button class="search-btn" type="button" aria-label="Search the guide">Search <kbd>⌘K</kbd></button>' +
+      '<button class="theme-btn" type="button" id="theme-toggle"></button>' +
+      '<details class="side-ref"><summary>Reference</summary><div>';
+    MORE.forEach(function (p) {
+      html += '<a' + (p.href === HERE ? ' class="is-active"' : "") + ' href="' + ROOT + p.href + '">' + p.label + "</a>";
+    });
+    html += "</div></details></div>";
+
     host.innerHTML = html;
+    host.className = "nav side";
 
-    /* close the menu on outside click / Escape */
-    var det = host.querySelector(".nav-more");
-    document.addEventListener("click", function (e) {
-      if (det && det.open && !det.contains(e.target)) det.open = false;
+    var tbtn = host.querySelector("#theme-toggle");
+    themeLabel(tbtn);
+    tbtn.addEventListener("click", function () {
+      var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* private mode */ }
+      themeLabel(tbtn);
     });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && det) det.open = false;
-    });
+
     host.querySelector(".search-btn").addEventListener("click", openSearch);
     document.addEventListener("keydown", function (e) {
       var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "").toUpperCase());
