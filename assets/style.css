@@ -131,8 +131,7 @@ header.site {
 .side {
   position: fixed; top: 58px; bottom: 0; left: 0; width: 272px; z-index: 70;
   background: var(--sheet); border-right: 1px solid var(--ink);
-  display: flex; flex-direction: column; padding: 14px 12px 12px; gap: 6px;
-  overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; padding: 14px 12px 12px; gap: 6px; overflow: hidden;
 }
 .side::-webkit-scrollbar { width: 8px; }
 .side::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
@@ -146,7 +145,13 @@ header.site {
 .side-course-label { font-size: 13.5px; font-weight: 600; color: var(--ink); }
 .side-count { margin-left: auto; font-size: 10.5px; color: var(--muted); }
 
-.side-units { display: flex; flex-direction: column; gap: 2px; }
+.side-units {
+  display: flex; flex-direction: column; gap: 2px;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  margin-right: -6px; padding-right: 6px;
+}
+.side-units::-webkit-scrollbar { width: 8px; }
+.side-units::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
 .side-unit > summary {
   display: grid; grid-template-columns: 12px 18px 1fr auto; align-items: center; gap: 7px;
   padding: 8px 8px 8px 6px; border-radius: 9px; cursor: pointer; list-style: none;
@@ -204,7 +209,7 @@ header.site {
 .side-step.is-done { color: var(--ink-2); }
 .side-step.is-done .ic-page { opacity: .9; color: var(--green-ink); }
 
-.side-foot { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid var(--line-soft); }
+.side-foot { flex: 0 0 auto; padding: 12px 8px 0; border-top: 1px solid var(--line-soft); }
 .side-progress-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; }
 .side-done { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .side-progress { height: 6px; border-radius: 999px; background: var(--paper-2); overflow: hidden; margin-bottom: 10px; }

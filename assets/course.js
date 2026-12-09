@@ -252,7 +252,10 @@
       syncSide();
     }
 
+    var locked = !!location.hash; /* a deep link owns the active step until the page settles */
+
     function spy() {
+      if (locked) return;
       var best = 0;
       for (var i = 0; i < steps.length; i++) {
         var el = document.getElementById(steps[i].id);
@@ -291,8 +294,14 @@
       renderList(); renderPanel();
     }
     window.addEventListener("scroll", spy, { passive: true });
-    spy();
     syncSide();
+    if (locked) {
+      var unlock = function () { locked = false; spy(); };
+      window.addEventListener("scrollend", unlock, { once: true });
+      setTimeout(unlock, 900);
+    } else {
+      spy();
+    }
     return { state: state, unit: unit };
   }
 
