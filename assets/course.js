@@ -240,11 +240,16 @@
       location.href = hrefFor(entry, root);
     }
 
+    function syncSide() {
+      document.dispatchEvent(new CustomEvent("afg:step", { detail: { key: currentKey() } }));
+    }
+
     function setActive(i) {
       if (i === activeIdx) return;
       activeIdx = i;
       renderList();
       renderPanel();
+      syncSide();
     }
 
     function spy() {
@@ -287,6 +292,7 @@
     }
     window.addEventListener("scroll", spy, { passive: true });
     spy();
+    syncSide();
     return { state: state, unit: unit };
   }
 

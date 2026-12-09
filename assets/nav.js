@@ -72,6 +72,10 @@
       "</div></div>";
   }
 
+  var I_FOLDER = '<svg class="ic-folder" viewBox="0 0 16 14" aria-hidden="true"><path d="M1.3 3.1c0-.7.6-1.2 1.2-1.2h3.1l1.4 1.7h6.5c.7 0 1.2.6 1.2 1.2v6.5c0 .7-.5 1.2-1.2 1.2H2.5c-.7 0-1.2-.6-1.2-1.2V3.1Z" fill="currentColor"/></svg>';
+  var I_PAGE = '<svg class="ic-page" viewBox="0 0 12 14" aria-hidden="true"><path d="M2.2 1.4h4.6l3 3v8.2H2.2z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M6.8 1.4v3h3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
+  var I_COURSE = '<svg class="ic-folder ic-course" viewBox="0 0 16 14" aria-hidden="true"><path d="M1.3 3.1c0-.7.6-1.2 1.2-1.2h3.1l1.4 1.7h6.5c.7 0 1.2.6 1.2 1.2v6.5c0 .7-.5 1.2-1.2 1.2H2.5c-.7 0-1.2-.6-1.2-1.2V3.1Z" fill="currentColor"/></svg>';
+
   function renderSide(course, done) {
     var total = 0, doneCount = 0;
     if (course) {
@@ -84,13 +88,9 @@
     }
     var pct = total ? Math.round((doneCount / total) * 100) : 0;
 
-    var html = '<div class="side-top">' +
-      '<div class="side-kicker"><span class="eyebrow">Course</span>' +
-      '<span class="side-count">' + (course ? course.units.length : 0) + " units · " + total + " steps</span></div>" +
-      '<div class="side-progress" role="img" aria-label="' + doneCount + " of " + total + ' steps done">' +
-      '<i style="width:' + pct + '%"></i></div>' +
-      '<div class="side-done">' + doneCount + " / " + total + " done</div>" +
-      "</div>";
+    var html = '<div class="side-course">' + I_COURSE +
+      '<span class="side-course-label">Course</span>' +
+      '<span class="side-count">' + total + " lessons</span></div>";
 
     html += '<nav class="side-units" aria-label="Course">';
     if (course) {
@@ -99,30 +99,46 @@
         var udone = 0;
         u.steps.forEach(function (st) { if (done[u.id + "#" + st.id]) udone++; });
         html += '<details class="side-unit' + (isCurrent ? " is-current" : "") + '"' + (isCurrent ? " open" : "") + ">" +
-          '<summary><span class="side-icon c' + ((ui % 4) + 1) + '" aria-hidden="true"></span>' +
-          '<span class="su-n">' + (ui < 9 ? "0" : "") + (ui + 1) + "</span>" +
-          '<span class="su-t">' + esc(String(u.label).replace(/^Unit \d+ · /, "")) + "</span>" +
-          '<span class="su-c">' + udone + "/" + u.steps.length + "</span>" +
-          '<span class="su-chev" aria-hidden="true"></span></summary>';
+          '<summary><span class="su-chev" aria-hidden="true"></span>' +
+          '<span class="side-icon u' + (ui + 1) + '" aria-hidden="true">' + I_FOLDER + "</span>" +
+          '<span class="su-t"><b class="su-n">' + (ui < 9 ? "0" : "") + (ui + 1) + ".</b> " +
+          esc(String(u.label).replace(/^Unit \d+ · /, "")) + "</span>" +
+          '<span class="su-c">' + udone + "/" + u.steps.length + "</span></summary>";
         html += '<ol class="side-steps">';
         u.steps.forEach(function (st, si) {
           var k = u.id + "#" + st.id;
           var active = u.page === HERE && (location.hash ? location.hash === "#" + st.id : si === 0);
           html += '<li><a class="side-step' + (done[k] ? " is-done" : "") + (active ? " is-active" : "") +
-            '" href="' + ROOT + u.page + "#" + st.id + '">' +
-            '<span class="ss-n">' + (si + 1) + "</span>" + esc(st.title) + "</a></li>";
+            '" data-key="' + esc(k) + '" href="' + ROOT + u.page + "#" + st.id + '">' +
+            I_PAGE + "<span>" + esc(st.title) + "</span></a></li>";
         });
         html += "</ol></details>";
       });
     }
     html += "</nav>";
 
-    html += '<div class="side-foot"><details class="side-ref"><summary>Reference<span class="su-chev" aria-hidden="true"></span></summary><div>';
+    html += '<div class="side-foot">' +
+      '<div class="side-progress-head"><span class="eyebrow">Progress</span>' +
+      '<span class="side-done">' + doneCount + " / " + total + "</span></div>" +
+      '<div class="side-progress" role="img" aria-label="' + doneCount + " of " + total + ' steps done">' +
+      '<i style="width:' + pct + '%"></i></div>' +
+      '<details class="side-ref"><summary>Reference<span class="su-chev" aria-hidden="true"></span></summary><div>';
     MORE.forEach(function (p) {
       html += '<a' + (p.href === HERE ? ' class="is-active"' : "") + ' href="' + ROOT + p.href + '">' + p.label + "</a>";
     });
     html += "</div></details></div>";
     return html;
+  }
+
+  /* The sidebar follows the reader: one active lesson at a time. */
+  function setSideActive(k) {
+    var links = document.querySelectorAll(".side-step");
+    for (var i = 0; i < links.length; i++) {
+      links[i].classList.toggle("is-active", links[i].getAttribute("data-key") === k);
+    }
+    var li = document.querySelector('.side-step[data-key="' + k + '"]');
+    var unit = li && li.closest(".side-unit");
+    if (unit && !unit.open) unit.open = true;
   }
 
   function buildNav() {
@@ -154,6 +170,20 @@
     });
 
     host.querySelector(".search-btn").addEventListener("click", openSearch);
+
+    document.addEventListener("afg:step", function (e) {
+      if (e.detail && e.detail.key) setSideActive(e.detail.key);
+    });
+    side.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest(".side-step");
+      if (a) setSideActive(a.getAttribute("data-key"));
+    });
+    window.addEventListener("hashchange", function () {
+      var el = document.querySelector('.side-step.is-active');
+      var link = document.querySelector('.side-step[href$="' + location.hash + '"]');
+      if (link) setSideActive(link.getAttribute("data-key"));
+      else if (el) el.classList.remove("is-active");
+    });
     document.addEventListener("keydown", function (e) {
       var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "").toUpperCase());
       if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === "k") {
