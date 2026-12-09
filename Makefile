@@ -6,7 +6,7 @@ check:
 	python3 tools/check.py
 
 test:
-	node --test tools/
+	node --test tools/course.test.js
 
 build: check
 

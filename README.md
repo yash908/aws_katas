@@ -35,7 +35,9 @@ it, and turning Pages on **publishes the content publicly** regardless of the re
 Paper-and-ink theme: warm paper, JetBrains Mono throughout (vendored in `assets/fonts/`, OFL 1.1, so
 the page still works offline), thin ink rules, and a hard offset shadow on anything pressable. Colour
 carries meaning only — green allowed, orange caution, rose blocked. A dark palette ships with it:
-the toggle sits in the sidebar, the choice is remembered, and the OS preference is the default.
+the toggle lives in the top bar, the choice is remembered, and the OS preference is the default.
+Wide screens get a three-column deck: the course tree, the lesson, and a sticky panel with where you are,
+what you'll learn, and Back / Next — the arrow keys do the same.
 
 ## The course
 

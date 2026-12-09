@@ -44,6 +44,10 @@ There is no build, no package manager, no test runner, no framework.
 | Footer | every page | `Values genericized; not affiliated with Amazon Web Services.` |
 | Search | `assets/search-data.js` → `window.AFG_SEARCH` | **Generated.** Never hand-edit: run `python3 tools/build_search_index.py`. The corpus must be a JS file, not JSON — `fetch()` of JSON is blocked under `file://`. |
 | Chart | inline `<svg class="fc">` | Use the `.box` / `.box-ok` / `.box-bad` / `.box-warn` / `.box-hi`, `.t` / `.s` / `.m`, `.edge` / `.edge-bad` / `.edge-dash`, `.lbl` classes. Every SVG needs `role="img"` and an `aria-label` that states the claim, not the shapes. |
+| Chrome | every page | `<script src="assets/theme.js">` in `<head>` (sets `data-theme` before paint); at the end of `<body>`: `course-data.js` → `nav.js` → `course.js`. |
+| Shell | `assets/nav.js` | Renders the top bar into `#site-nav` and appends `aside#side-nav` as a **sibling** of `<header>` — inside it, the fixed 58px header clips the sidebar to nothing. The tree is built from `window.COURSE`, so the manifest must exist first. |
+| Lesson furniture | `assets/course.js` | Breadcrumb, meta badges, the "In this lesson" timeline, and the right panel (position, You'll learn, Back/Next, arrow keys). Only for pages listed in the manifest. |
+| Theme | `assets/style.css` | Light is default; dark is `html[data-theme="dark"]` over the same tokens. Never hard-code a colour in a page. Breakpoints: 1400 / 1180 / 640. |
 
 ## Page map
 

@@ -50,16 +50,28 @@
     return out;
   }
 
-  /* The sidebar is the table of contents: units, their steps, reference, theme. */
-  function buildNav() {
-    var host = document.getElementById("site-nav");
-    if (!host) return;
+  function barLink(href, label, match) {
+    var on = HERE === href || (match && HERE.indexOf(match) === 0);
+    return '<a class="bar-link' + (on ? " is-on" : "") + '" href="' + ROOT + href + '">' + label + "</a>";
+  }
 
-    var course = window.COURSE || null;
-    var done = readDone();
+  function renderBar() {
+    return '<div class="bar-in">' +
+      '<a class="brand" href="' + ROOT + 'index.html"><span class="brand-mark" aria-hidden="true"></span>' +
+      'AWS <span class="brand-2">Field Guide</span></a>' +
+      '<nav class="bar-links" aria-label="Primary">' +
+      barLink("index.html", "Course") +
+      barLink("lessons/06-simulator.html", "Simulator") +
+      barLink("reference/diagnostics.html", "Reference", "reference/") +
+      "</nav>" +
+      '<div class="bar-tools">' +
+      '<button class="search-btn" type="button" aria-label="Search the guide">Search <kbd>⌘K</kbd></button>' +
+      '<button class="theme-btn" type="button" id="theme-toggle"></button>' +
+      "</div></div>";
+  }
+
+  function renderSide(course, done) {
     var total = 0, doneCount = 0;
-    var html = "";
-
     if (course) {
       course.units.forEach(function (u) {
         u.steps.forEach(function (st) {
@@ -68,11 +80,14 @@
         });
       });
     }
+    var pct = total ? Math.round((doneCount / total) * 100) : 0;
 
-    html += '<div class="side-head">' +
-      '<a class="brand" href="' + ROOT + 'index.html">AWS <span>Field Guide</span></a>' +
-      '<div class="side-progress"><span>' + doneCount + " / " + total + " done</span>" +
-      '<i style="width:' + (total ? Math.round((doneCount / total) * 100) : 0) + '%"></i></div>' +
+    var html = '<div class="side-top">' +
+      '<div class="side-kicker"><span class="eyebrow">Course</span>' +
+      '<span class="side-count">' + (course ? course.units.length : 0) + " units · " + total + " steps</span></div>" +
+      '<div class="side-progress" role="img" aria-label="' + doneCount + " of " + total + ' steps done">' +
+      '<i style="width:' + pct + '%"></i></div>' +
+      '<div class="side-done">' + doneCount + " / " + total + " done</div>" +
       "</div>";
 
     html += '<nav class="side-units" aria-label="Course">';
@@ -82,9 +97,11 @@
         var udone = 0;
         u.steps.forEach(function (st) { if (done[u.id + "#" + st.id]) udone++; });
         html += '<details class="side-unit' + (isCurrent ? " is-current" : "") + '"' + (isCurrent ? " open" : "") + ">" +
-          '<summary><span class="su-n">' + (ui < 9 ? "0" : "") + (ui + 1) + "</span>" +
+          '<summary><span class="side-icon c' + ((ui % 4) + 1) + '" aria-hidden="true"></span>' +
+          '<span class="su-n">' + (ui < 9 ? "0" : "") + (ui + 1) + "</span>" +
           '<span class="su-t">' + esc(String(u.label).replace(/^Unit \d+ · /, "")) + "</span>" +
-          '<span class="su-c">' + udone + "/" + u.steps.length + "</span></summary>";
+          '<span class="su-c">' + udone + "/" + u.steps.length + "</span>" +
+          '<span class="su-chev" aria-hidden="true"></span></summary>';
         html += '<ol class="side-steps">';
         u.steps.forEach(function (st, si) {
           var k = u.id + "#" + st.id;
@@ -98,17 +115,32 @@
     }
     html += "</nav>";
 
-    html += '<div class="side-foot">' +
-      '<button class="search-btn" type="button" aria-label="Search the guide">Search <kbd>⌘K</kbd></button>' +
-      '<button class="theme-btn" type="button" id="theme-toggle"></button>' +
-      '<details class="side-ref"><summary>Reference</summary><div>';
+    html += '<div class="side-foot"><details class="side-ref"><summary>Reference<span class="su-chev" aria-hidden="true"></span></summary><div>';
     MORE.forEach(function (p) {
       html += '<a' + (p.href === HERE ? ' class="is-active"' : "") + ' href="' + ROOT + p.href + '">' + p.label + "</a>";
     });
     html += "</div></details></div>";
+    return html;
+  }
 
-    host.innerHTML = html;
-    host.className = "nav side";
+  function buildNav() {
+    var host = document.getElementById("site-nav");
+    if (!host) return;
+    var course = window.COURSE || null;
+    var done = readDone();
+
+    host.innerHTML = renderBar();
+
+    var side = document.getElementById("side-nav");
+    if (!side) {
+      side = document.createElement("aside");
+      side.id = "side-nav";
+      side.className = "side";
+      side.setAttribute("aria-label", "Lesson list");
+      var header = host.closest("header") || host;
+      header.insertAdjacentElement("afterend", side);
+    }
+    side.innerHTML = renderSide(course, done);
 
     var tbtn = host.querySelector("#theme-toggle");
     themeLabel(tbtn);
@@ -128,6 +160,79 @@
         e.preventDefault(); openSearch();
       }
     });
+  }
+
+  /* ------------------------------------------------------------ page polish */
+  /* Small, honest enhancements: heading anchors, copy buttons, reading bar. */
+
+  function addAnchors() {
+    var hs = document.querySelectorAll("main h2[id], main h3[id]");
+    for (var i = 0; i < hs.length; i++) {
+      if (hs[i].querySelector(".h-anchor")) continue;
+      var a = document.createElement("a");
+      a.className = "h-anchor";
+      a.href = "#" + hs[i].id;
+      a.setAttribute("aria-label", "Link to this section");
+      a.textContent = "#";
+      hs[i].appendChild(a);
+    }
+  }
+
+  function addCopy() {
+    var pres = document.querySelectorAll("main pre");
+    for (var i = 0; i < pres.length; i++) {
+      (function (pre) {
+        if (pre.querySelector(".copy-btn")) return;
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "copy-btn";
+        b.textContent = "Copy";
+        b.addEventListener("click", function () {
+          var text = pre.textContent;
+          function done() {
+            b.textContent = "Copied";
+            b.classList.add("is-done");
+            setTimeout(function () { b.textContent = "Copy"; b.classList.remove("is-done"); }, 1400);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () { legacy(text, done); });
+          } else {
+            legacy(text, done);
+          }
+        });
+        pre.classList.add("has-copy");
+        pre.appendChild(b);
+      })(pres[i]);
+    }
+  }
+
+  function legacy(text, done) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { /* nothing to do */ }
+    document.body.removeChild(ta);
+  }
+
+  function readingBar() {
+    var bar = document.querySelector(".read-bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.className = "read-bar";
+      bar.setAttribute("aria-hidden", "true");
+      document.body.appendChild(bar);
+    }
+    function tick() {
+      var h = document.documentElement;
+      var max = h.scrollHeight - h.clientHeight;
+      bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
+    }
+    window.addEventListener("scroll", tick, { passive: true });
+    tick();
   }
 
   /* ------------------------------------------------------------------ quiz */
@@ -394,6 +499,9 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     buildNav();
+    addAnchors();
+    addCopy();
+    readingBar();
     wireQuizzes();
     /* deep link: page#search opens the search panel (and is testable) */
     if (location.hash === "#search") openSearch();

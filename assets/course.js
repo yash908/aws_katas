@@ -130,6 +130,14 @@
     return (root || "") + entry.page + "#" + entry.stepId;
   }
 
+  var I_CLOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.5V8l2.5 1.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+  var I_STEPS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  var I_UNIT = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.4 6.4h11.2" stroke="currentColor" stroke-width="1.3"/></svg>';
+
+  function badge(icon, text) {
+    return '<span class="badge">' + icon + "<span>" + esc(text) + "</span></span>";
+  }
+
   function mountPage(course, root) {
     var body = document.body;
     var here = body.getAttribute("data-page") || "";
@@ -138,97 +146,105 @@
     var flat = flatten(course);
     var unit = found.unit;
     var state = readStore();
-    var host = document.getElementById("course-bar");
-    if (!host) {
-      host = document.createElement("div");
-      host.id = "course-bar";
-      host.className = "course-bar";
-      var main = document.querySelector("main") || document.body;
-      main.insertBefore(host, main.firstChild);
-    }
+    var unitIdx = 0;
+    for (var u = 0; u < course.units.length; u++) if (course.units[u].id === unit.id) unitIdx = u;
+
     document.body.classList.add("has-course");
 
-    if (!document.getElementById("course-rail")) {
-      var railEl = document.createElement("nav");
-      railEl.id = "course-rail";
-      railEl.className = "course-rail";
-      railEl.setAttribute("aria-label", "Steps in this unit");
-      host.insertAdjacentElement("afterend", railEl);
-    }
-    if (!document.getElementById("course-next")) {
-      var nextEl = document.createElement("div");
-      nextEl.id = "course-next";
-      nextEl.className = "course-next";
-      document.body.appendChild(nextEl);
+    var main = document.querySelector("main") || document.body;
+    var crumbs = main.querySelector(".crumbs");
+    var lede = main.querySelector(".lede") || main.querySelector("h1");
+
+    /* breadcrumb: Course / Unit / Lesson */
+    if (crumbs) {
+      crumbs.innerHTML = '<a href="' + root + 'index.html#the-course">Course</a><span class="sep">/</span>' +
+        '<span class="crumb-unit">' + esc(unit.label) + "</span><span class=\"sep\">/</span>" +
+        "<span>Lesson " + (unitIdx + 1) + "</span>";
     }
 
-    // "You'll learn" belongs to the unit, not the page: one source of truth.
-    if (unit.learn && unit.learn.length && !document.querySelector(".course-learn")) {
-      var firstH2 = document.querySelector("main h2");
-      if (firstH2) {
-        var ul = document.createElement("ul");
-        ul.className = "course-learn";
-        var items = "";
-        for (var q2 = 0; q2 < unit.learn.length; q2++) items += "<li>" + esc(unit.learn[q2]) + "</li>";
-        ul.innerHTML = items;
-        firstH2.insertAdjacentElement("beforebegin", ul);
-      }
+    /* meta badges: how long, how many steps, where in the course */
+    if (lede) {
+      var meta = document.createElement("div");
+      meta.className = "lesson-meta";
+      meta.innerHTML = badge(I_CLOCK, (unit.minutes || 6) + " min read") +
+        badge(I_STEPS, unit.steps.length + (unit.steps.length === 1 ? " step" : " steps"));
+      lede.insertAdjacentElement("afterend", meta);
     }
+
+    /* the step timeline */
+    var band = document.createElement("section");
+    band.className = "steps-band";
+    band.setAttribute("aria-label", "Steps in this lesson");
+    band.innerHTML = '<div class="steps-head"><span class="eyebrow">In this lesson</span>' +
+      '<span class="steps-count">' + esc(unit.title) + "</span></div>" +
+      '<ol class="steps-list" id="steps-list"></ol>';
+    var anchorAfter = main.querySelector(".lesson-meta") || lede || main.firstChild;
+    anchorAfter.insertAdjacentElement("afterend", band);
+
+    /* the right-hand panel: position, what you learn, prev/next */
+    var learn = "";
+    if (unit.learn && unit.learn.length) {
+      learn = '<div class="panel-learn"><div class="eyebrow">You\'ll learn</div><ul>';
+      for (var li = 0; li < unit.learn.length; li++) learn += "<li>" + esc(unit.learn[li]) + "</li>";
+      learn += "</ul></div>";
+    }
+    var panel = document.createElement("aside");
+    panel.className = "lesson-panel";
+    panel.setAttribute("aria-label", "Lesson controls");
+    panel.innerHTML = '<div class="panel-kicker"><span class="eyebrow">Now</span><span class="panel-pos" id="panel-pos"></span></div>' +
+      '<h3 class="panel-title" id="panel-title"></h3>' + learn +
+      '<div class="panel-nav"><button class="btn ghost" type="button" id="course-prev">← Back</button>' +
+      '<button class="btn solid" type="button" id="course-next-btn">Next →</button></div>' +
+      '<p class="panel-hint"><kbd>←</kbd><kbd>→</kbd> move between steps</p>';
+    band.insertAdjacentElement("afterend", panel);
 
     var steps = unit.steps;
     var activeIdx = 0;
 
     function currentKey() { return key(unit.id, steps[activeIdx].id); }
 
-    function renderBar() {
-      var p = progress(flat, state.done);
-      var html = '<a class="course-up" href="' + (root || "") + 'index.html#the-course">Syllabus</a>' +
-        '<span class="course-unit">' + esc(unit.label) + "</span>" +
-        '<span class="course-pos">Step ' + (activeIdx + 1) + " of " + steps.length + "</span>" +
-        '<span class="course-progress">' + p.done + " / " + p.total + " done</span>";
-      host.innerHTML = html;
-      host.setAttribute("aria-label", "Course position");
-    }
-
-    function renderRail() {
-      var rail = document.getElementById("course-rail");
-      if (!rail) return;
+    function renderList() {
+      var list = document.getElementById("steps-list");
       var html = "";
       for (var i = 0; i < steps.length; i++) {
-        html += '<a class="course-step' + (i === activeIdx ? " is-active" : "") +
-          (state.done.indexOf(key(unit.id, steps[i].id)) >= 0 ? " is-done" : "") +
-          '" href="#' + steps[i].id + '" data-idx="' + i + '">' +
-          '<span class="course-step-n">' + (i + 1) + "</span>" +
-          esc(steps[i].title) + "</a>";
+        var cls = "step" + (i === activeIdx ? " is-active" : "") +
+          (state.done.indexOf(key(unit.id, steps[i].id)) >= 0 ? " is-done" : "");
+        html += '<li><a class="' + cls + '" href="#' + steps[i].id + '" data-idx="' + i + '">' +
+          '<span class="step-dot">' + (i + 1) + "</span>" +
+          '<span class="step-label">' + esc(steps[i].title) + "</span></a></li>";
       }
-      rail.innerHTML = html;
+      list.innerHTML = html;
     }
 
-    function renderNext() {
+    function renderPanel() {
+      document.getElementById("panel-pos").textContent = "Step " + (activeIdx + 1) + " / " + steps.length;
+      document.getElementById("panel-title").textContent = steps[activeIdx].title;
+
       var next = nextOf(flat, currentKey());
-      var bar = document.getElementById("course-next");
-      if (!bar) return;
+      var prev = prevOf(flat, currentKey());
+      var nb = document.getElementById("course-next-btn");
+      var pb = document.getElementById("course-prev");
+
+      pb.disabled = !prev;
       if (!next) {
-        bar.innerHTML = '<span class="course-next-label">End of the course</span>' +
-          '<a class="btn" href="' + (root || "") + 'index.html#the-course">Back to the syllabus</a>';
-        return;
+        nb.textContent = "Finish the course";
+      } else {
+        var label = next.unitId === unit.id ? next.title : next.unitLabel;
+        nb.textContent = "Next: " + label + " →";
       }
-      var label = next.unitId === unit.id ? next.title : next.unitLabel + " · " + next.title;
-      bar.innerHTML = '<button class="btn" id="course-next-btn">Next: ' + esc(label) + " →</button>" +
-        '<span class="course-next-hint small muted">marks this step done</span>';
-      document.getElementById("course-next-btn").addEventListener("click", function () {
-        markDone(state, currentKey());
-        writeStore(null, state);
-        location.href = hrefFor(next, root);
-      });
+
+    }
+
+    function go(entry) {
+      if (!entry) return;
+      location.href = hrefFor(entry, root);
     }
 
     function setActive(i) {
       if (i === activeIdx) return;
       activeIdx = i;
-      renderBar();
-      renderRail();
-      renderNext();
+      renderList();
+      renderPanel();
     }
 
     function spy() {
@@ -236,18 +252,38 @@
       for (var i = 0; i < steps.length; i++) {
         var el = document.getElementById(steps[i].id);
         if (!el) continue;
-        if (el.getBoundingClientRect().top <= 140) best = i;
+        if (el.getBoundingClientRect().top <= 130) best = i;
       }
       setActive(best);
     }
 
-    renderBar();
-    renderRail();
-    renderNext();
+    document.getElementById("course-next-btn").addEventListener("click", function () {
+      markDone(state, currentKey());
+      writeStore(null, state);
+      go(nextOf(flat, currentKey()));
+    });
+    document.getElementById("course-prev").addEventListener("click", function () {
+      go(prevOf(flat, currentKey()));
+    });
+
+    document.addEventListener("keydown", function (e) {
+      var t = (e.target.tagName || "").toUpperCase();
+      if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "ArrowRight") {
+        var n = nextOf(flat, currentKey());
+        if (n) { e.preventDefault(); document.getElementById("course-next-btn").click(); }
+      } else if (e.key === "ArrowLeft") {
+        var pv = prevOf(flat, currentKey());
+        if (pv) { e.preventDefault(); go(pv); }
+      }
+    });
+
+    renderList();
+    renderPanel();
     if (location.hash) {
       var h = location.hash.slice(1);
-      for (var i = 0; i < steps.length; i++) if (steps[i].id === h) activeIdx = i;
-      renderBar(); renderRail(); renderNext();
+      for (var i2 = 0; i2 < steps.length; i2++) if (steps[i2].id === h) activeIdx = i2;
+      renderList(); renderPanel();
     }
     window.addEventListener("scroll", spy, { passive: true });
     spy();
@@ -278,19 +314,25 @@
 
     for (var i = 0; i < course.units.length; i++) {
       var u = course.units[i], up = p.byUnit[u.id] || { done: 0, total: u.steps.length };
-      html += '<section class="course-unit-card">' +
-        '<header><span class="course-unit-n">' + (i + 1) + "</span>" +
-        '<a class="course-unit-title" href="' + esc(u.page) + '">' + esc(u.title) + "</a>" +
-        '<span class="course-unit-meta small muted">' + up.total + " steps · " + (u.minutes || 6) + " min</span></header>" +
-        '<p class="course-unit-sum">' + esc(u.summary || "") + "</p>";
+      var pct = up.total ? Math.round((up.done / up.total) * 100) : 0;
+      var done = up.done === up.total && up.total > 0;
+      html += '<section class="unit-card' + (done ? " is-done" : "") + '">' +
+        '<div class="unit-top">' +
+        '<span class="unit-n">' + (i < 9 ? "0" : "") + (i + 1) + "</span>" +
+        '<div class="unit-id"><a class="unit-title" href="' + esc(u.page) + '">' + esc(u.title) + "</a>" +
+        '<div class="unit-meta"><span>' + up.total + (up.total === 1 ? " step" : " steps") + "</span><span>" +
+        (u.minutes || 6) + " min</span><span>" + (done ? "done" : up.done + "/" + up.total) + "</span></div></div>" +
+        (pct > 0
+          ? '<span class="unit-ring" style="--p:' + pct + '"><b>' + pct + '%</b></span>'
+          : '<span class="unit-start">Start <b>→</b></span>') +
+        "</div>" +
+        '<p class="unit-sum">' + esc(u.summary || "") + "</p>";
       if (u.learn && u.learn.length) {
-        html += '<ul class="course-unit-learn small">';
+        html += '<ul class="unit-learn">';
         for (var l = 0; l < u.learn.length; l++) html += "<li>" + esc(u.learn[l]) + "</li>";
         html += "</ul>";
       }
-      html += '<div class="course-unit-bar" role="img" aria-label="' + up.done + " of " + up.total +
-        ' steps done"><span style="width:' + (up.total ? Math.round((up.done / up.total) * 100) : 0) +
-        '%"></span></div></section>';
+      html += "</section>";
     }
     host.innerHTML = html;
     return p;

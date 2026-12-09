@@ -6,7 +6,7 @@
       "file": "index.html",
       "role": "start",
       "title": "AWS Field Guide — start here",
-      "bytes": 8856,
+      "bytes": 9709,
       "headings": [
         {
           "level": 1,
@@ -792,6 +792,6 @@
     "headings": 124,
     "quizzes": 35,
     "code_blocks": 25,
-    "html_bytes": 186672
+    "html_bytes": 187525
   }
 }
