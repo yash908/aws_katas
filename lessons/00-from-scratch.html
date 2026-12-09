@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From scratch: one request between two machines</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-page="lessons/00-from-scratch.html" data-root="../">
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Unit 1 · Before AWS</div>
+  <h1 id="from-scratch-one-request-between-two-machines">From scratch: one request between two machines</h1>
+  <p class="lede">
+    Before a VPC, a subnet, or a security group exists, a request is still just bytes one program
+    writes and another reads. Six things happen, in this order, on every request you will ever debug.
+    Learn them once here and every AWS noun afterwards is a rename, not a new idea.
+  </p>
+
+  <h2 id="two-machines">Two programs, one message</h2>
+  <p>
+    A client program decides it wants something and writes bytes. A server program is waiting to read
+    them, does work, and writes bytes back. Nothing else is happening. The network is only a way to
+    move those bytes between two processes that never share memory.
+  </p>
+  <p class="note-os">
+    <strong>In the OS:</strong> two processes on one machine use a pipe or a socketpair — same
+    <code>read()</code> and <code>write()</code> calls. Across machines the kernel does the copying and
+    the wire does the waiting.
+  </p>
+  <svg class="topology" viewBox="0 0 620 150" role="img" aria-label="A client, a server, and a database connected in a line">
+    <path class="edge" d="M150,75 L250,75"></path>
+    <path class="edge" d="M400,75 L490,75"></path>
+    <rect class="node-box" x="30" y="47" width="120" height="56"></rect>
+    <text x="46" y="70">Client</text><text class="sub" x="46" y="88">your app</text>
+    <rect class="node-box" x="250" y="47" width="150" height="56"></rect>
+    <text x="266" y="70">Server</text><text class="sub" x="266" y="88">one process, one port</text>
+    <rect class="node-box" x="490" y="47" width="110" height="56"></rect>
+    <text x="504" y="70">Database</text><text class="sub" x="504" y="88">remembers state</text>
+  </svg>
+
+  <h2 id="the-name">Names are for people, addresses are for packets</h2>
+  <p>
+    The client has a name, not a route. So it asks a resolver to turn <code>api.example.com</code> into
+    an address, and the resolver either knows, or asks someone authoritative, or fails. What comes back
+    is cached for a while — the TTL — which is why a change is never instant everywhere.
+  </p>
+  <p class="note-os">
+    <strong>In the OS:</strong> <code>getaddrinfo()</code> checks <code>/etc/hosts</code> first, then the
+    nameservers in <code>/etc/resolv.conf</code>. <code>localhost</code> is a line in that file, not a
+    special case in the kernel.
+  </p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name resolution answers</th><th>It never answers</th></tr></thead>
+    <tbody>
+      <tr><td>which address to send to</td><td>whether anything is listening there</td></tr>
+      <tr><td>which address, out of several</td><td>whether a firewall will let you through</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="the-socket">A socket is an address, a port, and a promise</h2>
+  <p>
+    The address finds the machine; the port finds the program. A port is only reachable if the process
+    called <code>bind()</code> on an interface the packets actually arrive on — <code>0.0.0.0</code>
+    means every interface, <code>127.0.0.1</code> means only the loopback. The same program, on the same
+    port, can be unreachable purely because of which of those two it chose.
+  </p>
+  <pre><code>ss -lntp            # who is listening, on which interface
+lsof -i :8080       # which process owns the port</code></pre>
+  <p class="note-os">
+    <strong>In the OS:</strong> <code>bind()</code>, <code>listen()</code>, <code>accept()</code>. The
+    listen backlog is a queue; when it fills, the kernel drops the SYN and the client sees a timeout,
+    not a refusal.
+  </p>
+
+  <h2 id="the-handshake">TCP, TLS, and where the milliseconds go</h2>
+  <p>
+    TCP proves both ends are alive and agree on a starting sequence number: SYN, SYN-ACK, ACK — one
+    round trip. TLS then agrees on keys and proves the server's identity: one more round trip for
+    TLS 1.3. Only then does the first byte of your actual request leave the client.
+  </p>
+  <p>
+    A round trip cannot be faster than the speed of light in fibre, so distance sets a floor. Loss sets
+    the rest: a dropped packet is retransmitted after a timeout measured in hundreds of milliseconds,
+    which is why a lossy link feels ten times worse than a distant one.
+  </p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Step</th><th>Typical cost</th><th>What it buys</th></tr></thead>
+    <tbody>
+      <tr><td>DNS lookup</td><td>~1 ms cached, ~20 ms cold</td><td>an address</td></tr>
+      <tr><td>TCP handshake</td><td>1 round trip</td><td>a reliable byte stream</td></tr>
+      <tr><td>TLS 1.3</td><td>1 round trip</td><td>encryption and a verified identity</td></tr>
+      <tr><td>Your request</td><td>everything your code does</td><td>the answer</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="the-program">The server is a loop</h2>
+  <p>
+    The server accepts a connection, reads a request, parses it, runs a handler, writes a response, and
+    either closes the connection or keeps it alive for the next request. "The server is down" and "the
+    server is slow" are different loops: one never accepted, the other accepted and stalled.
+  </p>
+  <p class="note-os">
+    <strong>In the OS:</strong> one process, many threads or an event loop. A blocking call in the
+    handler stops the loop that would have answered the health check — and that is how a live process
+    becomes an unhealthy target without ever crashing.
+  </p>
+
+  <h2 id="the-database">The request needs something to remember</h2>
+  <p>
+    Your handler needs state, so the server opens a second connection — this time as a client — to the
+    database. That connection has its own handshake, its own credentials, its own pool, and its own
+    failure modes. A request can be perfect at the edge and still die here.
+  </p>
+  <p>
+    Timeout and refusal mean different things at this hop too: refusal means something answered and said
+    no; timeout means nothing answered at all. Read those two words as clues, not synonyms.
+  </p>
+
+  <h2 id="the-map">Every one of these has an AWS name</h2>
+  <p>
+    That is the whole trick. Nothing below is a new concept — it is the six things you just read, with a
+    product name and a control plane attached.
+  </p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>What you just learned</th><th>What AWS calls it</th></tr></thead>
+    <tbody>
+      <tr><td>a machine with an address</td><td>a subnet in an Availability Zone</td></tr>
+      <tr><td>who may reach the port</td><td>a security group (stateful) and a network ACL (stateless)</td></tr>
+      <tr><td>the name → address lookup</td><td>Route 53, a hosted zone, an alias record</td></tr>
+      <tr><td>the handshake and the certificate</td><td>a load balancer with an ACM certificate</td></tr>
+      <tr><td>the program that loops</td><td>a container in an ECS task</td></tr>
+      <tr><td>the thing that remembers</td><td>RDS, EFS, a broker, a cache</td></tr>
+      <tr><td>the wire between them</td><td>a route table, an internet gateway, NAT, peering</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="check-yourself">Check yourself</h2>
+  <div class="card quiz" data-answer="0">
+    <p class="q">1. A name resolves and the connection times out. What have you ruled out?</p>
+    <div class="opts">
+      <button>Only the lookup — the address is known, so the problem is downstream of DNS</button>
+      <button>Everything: DNS is proven, so the server must be down</button>
+      <button>Nothing: a timeout can still be a DNS problem</button>
+    </div>
+  </div>
+  <div class="card quiz" data-answer="1">
+    <p class="q">2. The process listens on 127.0.0.1:8080 and nothing else can reach it. Why?</p>
+    <div class="opts">
+      <button>The port is privileged</button>
+      <button>It is bound to the loopback, so only local connections are accepted</button>
+      <button>The firewall is blocking outbound traffic</button>
+    </div>
+  </div>
+  <div class="card quiz" data-answer="0">
+    <p class="q">3. Two clients, same distance, one sees 20 ms and the other 900 ms. Most likely difference?</p>
+    <div class="opts">
+      <button>Packet loss and retransmits on the slow path</button>
+      <button>TCP is faster for some clients</button>
+      <button>TLS only applies to the fast one</button>
+    </div>
+  </div>
+
+  <div class="pager">
+    <a href="../index.html"><small>Back</small>← The course</a>
+    <a class="next" href="01-foundations.html"><small>Next</small>Unit 2: the network →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="../assets/nav.js"></script>
+<script src="../assets/course-data.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>
