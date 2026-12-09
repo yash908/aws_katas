@@ -42,6 +42,8 @@ There is no build, no package manager, no test runner, no framework.
 | Simulator | `assets/sim.js` | `CONTROLS` order is the trace order; the first disabled control wins. Add a preset for every new failure mode you teach. |
 | Headings | every page | Every `h1`–`h3` carries a slug `id` so sections are linkable. Keep them stable; other pages and `index.json` point at them. |
 | Footer | every page | `Values genericized; not affiliated with Amazon Web Services.` |
+| Search | `assets/search-data.js` → `window.AFG_SEARCH` | **Generated.** Never hand-edit: run `python3 tools/build_search_index.py`. The corpus must be a JS file, not JSON — `fetch()` of JSON is blocked under `file://`. |
+| Chart | inline `<svg class="fc">` | Use the `.box` / `.box-ok` / `.box-bad` / `.box-warn` / `.box-hi`, `.t` / `.s` / `.m`, `.edge` / `.edge-bad` / `.edge-dash`, `.lbl` classes. Every SVG needs `role="img"` and an `aria-label` that states the claim, not the shapes. |
 
 ## Page map
 
@@ -55,12 +57,18 @@ There is no build, no package manager, no test runner, no framework.
 | `terraform.html` | Lesson 5 — annotated `deployment/ecs/*.tf`, 9 sections | `backend.tf`, `variables.tf`, `envrc.uat`, `vpc.tf`, `sg.tf`, `ecr.tf`, `ecs_cluster.tf`, `ecs_service.tf`, `ecs_task_definition.tf`, `alb.tf` |
 | `simulator.html` | Lesson 6 — 12-control packet-path simulator | — |
 | `recap.html` | mental model, decision tree, 5-question final | — |
+| `diagnostics.html` | reference — 13 error strings → layer → ordered checks, decision ladder, OS↔AWS table | — |
+| `secrets.html` | reference — `environment` vs `secrets`, resolution path, rotation, KMS | task-def `secrets` shape |
+| `deploy.html` | reference — task lifecycle, the two percentages, circuit breaker, the two autoscalers | `deployment_configuration` |
+| `data.html` | reference — RDS subnet groups, EFS mount targets, brokers, cache | `sg.tf` data-tier groups |
+| `variables.html` | reference — `TF_VAR_*` → resource, list-order contract, booleans as strings | `envrc.uat`, `variables.tf` |
 
 ## Verification before you commit
 
 ```bash
 for f in assets/*.js; do node --check "$f"; done           # JS parses
-python3 tools/check.py                                     # links, ids, quiz indices
+python3 tools/build_search_index.py                        # regenerate corpus + index.json
+python3 tools/check.py                                     # links, ids, quiz indices, nav coverage
 ```
 
 `tools/check.py` exits non-zero on a broken relative `href`/`src`, a duplicate heading `id`, or a
@@ -92,6 +100,11 @@ python3 tools/check.py                                     # links, ids, quiz in
 | Transit Gateway vs peering | `routing.html#vpc-peering-vs-transit-gateway` |
 | VPC peering (overlap, transitivity) | `foundations.html#why-overlapping-cidrs-break-connectivity`, `terraform.html#3-vpc-peering-is-present-but-switched-off` |
 | 503 / target health | `containers.html#ecs-running-the-image`, `simulator.html`, `recap.html#worked-example-running-tasks-but-users-see-503` |
+| Error strings verbatim | `diagnostics.html#the-errors-verbatim` |
+| `environment` vs `secrets`, rotation | `secrets.html#two-kinds-of-configuration`, `secrets.html#rotation-and-why-it-does-not-reach-a-running-task` |
+| Circuit breaker, deploy percentages | `deploy.html#the-two-percentages`, `deploy.html#the-circuit-breaker` |
+| RDS subnet group, EFS mount target, NFS | `data.html#rds`, `data.html#efs` |
+| List order as a contract | `variables.html#order-is-a-contract` |
 
 ## Known gaps (deliberate, tracked)
 

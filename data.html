@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The data tier — RDS, EFS, brokers, cache</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Reference · data tier</div>
+  <h1 id="the-services-your-task-talks-to">The services your task talks to</h1>
+  <p class="lede">
+    Your task is not alone in the VPC. A database, a shared filesystem, a broker and a cache each have
+    their own subnets, their own security group and their own DNS name — and each fails in a way that
+    looks like the others until you separate placement from routing from the protocol. The reassuring
+    part: inside one VPC there is no NAT, no gateway and no peering in the path. Only the
+    <code>local</code> route, a security group, and a socket.
+  </p>
+
+  <h2 id="what-is-actually-in-the-path">What is actually in the path</h2>
+  <p>
+    Four data services, four different placement mechanisms — but the packet path is the same. That
+    gap between "how it is placed" and "how it is reached" is where most confusion lives.
+  </p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>Service</th><th>How it gets its address space</th><th>What you must create</th><th>Port</th></tr></thead>
+    <tbody>
+      <tr><td><strong>RDS</strong></td><td>a DB subnet group — a list of subnets in at least two AZs</td><td>the subnet group, a security group, and the instance</td><td>5432 (Postgres), 3306 (MySQL)</td></tr>
+      <tr><td><strong>EFS</strong></td><td>one mount target per AZ, each a real ENI in that subnet</td><td>mount targets in every AZ your tasks run in</td><td>2049 (NFS)</td></tr>
+      <tr><td><strong>RabbitMQ / MQ</strong></td><td>broker nodes placed in chosen subnets</td><td>subnet selection at creation time</td><td>5671 (AMQPS), 5672</td></tr>
+      <tr><td><strong>ElastiCache</strong></td><td>nodes in a subnet group, like RDS</td><td>a subnet group and a security group</td><td>6379</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="the-path-inside-one-vpc">The path inside one VPC</h2>
+
+  <svg class="fc" viewBox="0 0 900 290" role="img" aria-label="Inside one VPC: a task in a private subnet reaches a database through its security group on port 5432 using the local route; no NAT gateway or peering is involved">
+    <defs>
+      <marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+      </marker>
+    </defs>
+
+    <rect class="box" x="10" y="30" width="200" height="86" rx="10"></rect>
+    <text class="t" x="26" y="58">Task</text>
+    <text class="s" x="26" y="76">ENI in 10.0.11.0/24</text>
+    <text class="m" x="26" y="94">10.0.11.24</text>
+
+    <rect class="box box-hi" x="240" y="30" width="190" height="86" rx="10"></rect>
+    <text class="t" x="256" y="58">Route table</text>
+    <text class="s" x="256" y="76">10.0.0.0/16 → local</text>
+    <text class="s" x="256" y="94">no gateway involved</text>
+
+    <rect class="box box-hi" x="460" y="30" width="190" height="86" rx="10"></rect>
+    <text class="t" x="476" y="58">Security groups</text>
+    <text class="s" x="476" y="76">task SG egress →</text>
+    <text class="s" x="476" y="94">db SG ingress on 5432</text>
+
+    <rect class="box" x="680" y="30" width="208" height="86" rx="10"></rect>
+    <text class="t" x="696" y="58">RDS / EFS / broker</text>
+    <text class="s" x="696" y="76">ENI in 10.0.21.0/24</text>
+    <text class="m" x="696" y="94">10.0.21.11:5432</text>
+
+    <rect class="box box-bad" x="240" y="180" width="410" height="76" rx="10"></rect>
+    <text class="t" x="256" y="206">What is NOT in this path</text>
+    <text class="s" x="256" y="224">no NAT gateway, no internet gateway, no peering, no load balancer</text>
+    <text class="s" x="256" y="240">adding any of them to troubleshoot this path is a wrong turn</text>
+
+    <line class="edge" x1="211" y1="73" x2="238" y2="73" marker-end="url(#f)"></line>
+    <line class="edge" x1="431" y1="73" x2="458" y2="73" marker-end="url(#f)"></line>
+    <line class="edge" x1="651" y1="73" x2="678" y2="73" marker-end="url(#f)"></line>
+
+    <text class="lbl" x="10" y="20">same VPC = the local route does everything</text>
+  </svg>
+
+  <div class="note-os">
+    <span class="tag">in your OS</span>
+    <p>Two hosts on the same L2 segment talk directly; the gateway is only for destinations outside the
+    prefix. A VPC behaves like one big routed segment: every subnet is inside <code>10.0.0.0/16</code>,
+    so the <code>local</code> route delivers the packet and there is nothing to configure. "It is in
+    the same VPC" is the cloud sentence for "it is on the same network".</p>
+  </div>
+
+  <h2 id="rds">RDS: a subnet group, not a subnet</h2>
+  <ul>
+    <li><strong>The group, not the subnet.</strong> RDS places itself across at least two AZs from a DB subnet group. You cannot pin it to one subnet, and a one-subnet group is rejected at creation.</li>
+    <li><strong>The security group chain.</strong> Allow the application's security group as the source on 5432. A CIDR rule works and is worse: it keeps working after the app moves, and it lets in everything else in that range.</li>
+    <li><strong>Multi-AZ is a DNS fact.</strong> On failover the endpoint name stays the same and the IP behind it changes. A client that cached the IP, or a connection pool holding an open TCP session, does not follow the flip — it hangs until a timeout, then reconnects to the new primary. That is why "the database failed over" and "the app is fine" can both be true.</li>
+    <li><strong>Public access off, always.</strong> A publicly accessible database is reachable from the internet regardless of how private its subnet feels.</li>
+  </ul>
+
+  <div class="callout">
+    <p><strong>The 5432 timeout, in order:</strong> is the destination the right endpoint (a read
+    replica has a different hostname)? → does the database's security group allow the task's security
+    group on 5432? → is the database in a subnet your task can route to (same VPC, or a peering route in
+    <em>both</em> route tables)? Anything else is the database process, not the network.</p>
+  </div>
+
+  <h2 id="efs">EFS: one mount target per AZ, and a protocol that waits forever</h2>
+  <p>
+    EFS is the clearest case of "placement determines behaviour". Each Availability Zone needs its own
+    mount target — an ENI in a subnet of that AZ. A task in <code>ap-south-1b</code> whose filesystem
+    only has a mount target in <code>1a</code> will still mount, over the network, at cross-AZ latency
+    and cost. It looks healthy and feels slow.
+  </p>
+  <ul>
+    <li><strong>Port 2049</strong> on the filesystem's security group, source = the task's security group.</li>
+    <li><strong>NFS is a hard mount by default</strong> in most container images: if the server stops answering, the process blocks in uninterruptible sleep and never returns an error. The application "hangs", no timeout fires, and the CPU is idle — a signature worth recognising.</li>
+    <li><strong>POSIX semantics</strong>: EFS gives you file locking and permissions; S3 does not. That is why the choice is not interchangeable.</li>
+    <li><strong>Mount at task start</strong>, not lazily from request handlers, or a network blip becomes an app-wide stall.</li>
+  </ul>
+
+  <div class="note-os">
+    <span class="tag">in your OS</span>
+    <p>An NFS entry in <code>/etc/fstab</code> that cannot reach its server does not fail fast — the
+    mount sits in <code>D</code> state and every <code>stat()</code> on that path blocks. `df` hangs
+    too. If you have ever had to <code>umount -f</code> a stuck share, you have already met this exact
+    failure in ECS.</p>
+  </div>
+
+  <h2 id="brokers-and-cache">Brokers and cache: connection state is the thing</h2>
+  <p>
+    RabbitMQ and Redis are ordinary TCP services in subnets — so routing and security groups apply
+    exactly as above. What differs is that they hold <em>state per connection</em>: a consumer
+    registration, a lease, a pipeline. Restarting the task does not clean any of it up, and a broker
+    that thinks the old connection is still alive will not deliver to the new one until it times out.
+  </p>
+  <ul>
+    <li>Give clients a reconnect loop with jitter and a heartbeat — not a single connect at boot.</li>
+    <li>A <code>MOVED</code> or <code>CLUSTERDOWN</code> from Redis is not a network error: it is the cluster telling you the topology changed.</li>
+    <li>Allow the task's security group as a source, not a CIDR; every task replacement changes addresses.</li>
+    <li>A broker in a different VPC needs a peering route on <em>both</em> sides and a security group that references the far side's group — and that is where the "resolves but never connects" conversation starts.</li>
+  </ul>
+
+  <h2 id="same-vpc-versus-someone-elses-vpc">Same VPC versus someone else's VPC</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Situation</th><th>What carries the packet</th><th>What you must create</th></tr></thead>
+    <tbody>
+      <tr><td>Both in one VPC</td><td>the <code>local</code> route</td><td>a security group rule — nothing else</td></tr>
+      <tr><td>Two VPCs, peered</td><td>a route to the peer CIDR in <em>each</em> route table</td><td>the peering, two routes, two security group rules</td></tr>
+      <tr><td>Two VPCs, one egresses through a central hub</td><td>Transit Gateway attachments and routes</td><td>attachments, TGW route tables, subnet associations</td></tr>
+      <tr><td>VPC to on-premises</td><td>VPN or Direct Connect</td><td>gateway, routes, and non-overlapping CIDRs — a router cannot disambiguate a duplicate range</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="reading-it-out-loud">Reading it out loud</h2>
+  <pre><code># where does the database actually live, and is it public?
+aws rds describe-db-instances \
+  --query 'DBInstances[].{id:DBInstanceIdentifier,endpoint:Endpoint.Address,
+           az:AvailabilityZone,public:PubliclyAccessible,
+           subnets:DBSubnetGroup.Subnets[].SubnetIdentifier}'
+
+# does every AZ have a mount target, and what is its address?
+aws efs describe-mount-targets --file-system-id &lt;fs-id&gt; \
+  --query 'MountTargets[].{az:AvailabilityZone,subnet:SubnetId,ip:IpAddress,state:LifeCycleState}'
+
+# who is allowed to talk to the database's group?
+aws ec2 describe-security-groups --group-ids &lt;db-sg-id&gt; \
+  --query 'SecurityGroups[].IpPermissions'</code></pre>
+
+  <h2 id="check-yourself">Check yourself</h2>
+
+  <div class="card quiz" data-answer="1">
+    <p class="q">1. A task in the same VPC cannot reach the database on 5432. Which component is <em>not</em> in the path?</p>
+    <div class="opts">
+      <button>The database's security group</button>
+      <button>The NAT gateway</button>
+      <button>The route table's <code>local</code> route</button>
+    </div>
+    <p class="explain">Inside one VPC, private addresses are delivered by the local route. A NAT gateway is only for traffic leaving the VPC.</p>
+  </div>
+
+  <div class="card quiz" data-answer="2">
+    <p class="q">2. An application hangs on a file operation, CPU idle, no error logged, request never times out. Most likely cause?</p>
+    <div class="opts">
+      <button>Security group blocking 2049 gives an immediate refusal</button>
+      <button>The EFS filesystem is out of burst credits</button>
+      <button>A hard NFS mount whose server stopped answering — the process is blocked in the kernel</button>
+    </div>
+    <p class="explain">A blocked NFS call parks the process in uninterruptible sleep. Nothing in user space gets to log or time out.</p>
+  </div>
+
+  <div class="card quiz" data-answer="0">
+    <p class="q">3. RDS fails over. The app reconnects to the same hostname but lands on the old primary. Why?</p>
+    <div class="opts">
+      <button>The endpoint name is stable but the IP behind it changed, and the client cached the old one or holds an open session</button>
+      <button>Multi-AZ failover changes the hostname, so DNS must be rewritten</button>
+      <button>The security group must be re-applied after failover</button>
+    </div>
+    <p class="explain">Failover is a DNS flip plus a new primary. Cached IPs and pooled connections do not follow it; a reconnect does.</p>
+  </div>
+
+  <div class="pager">
+    <a href="deploy.html"><small>Back</small>← Deploy safety</a>
+    <a class="next" href="variables.html"><small>Next</small>envrc → resources →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="assets/nav.js"></script>
+</body>
+</html>

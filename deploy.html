@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy safety — rolling, scaling, and the loop that never ends</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Reference · deploy safety</div>
+  <h1 id="what-a-deploy-actually-does">What a deploy actually does</h1>
+  <p class="lede">
+    A deploy is not an upload. It is a state machine that has to reach steady state without dropping a
+    request, on capacity that may not exist yet, with old tasks that must be allowed to die politely.
+    Four numbers and two controllers decide whether that works: the deployment percentages, the
+    circuit breaker, the service's task count, and the capacity provider's instance count.
+  </p>
+
+  <h2 id="the-lifecycle-of-one-task">The lifecycle of one task</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>State</th><th>What is happening</th><th>What you can observe</th></tr></thead>
+    <tbody>
+      <tr><td><code>PROVISIONING</code></td><td>the scheduler is trying to place the task</td><td>nothing yet — no IP, no logs; failures here leave the task here forever</td></tr>
+      <tr><td><code>PENDING</code></td><td>an ENI and IP are being attached, the image is being pulled</td><td><code>CannotPullContainerError</code> or <code>ResourceInitializationError</code> surface as the stop reason</td></tr>
+      <tr><td><code>RUNNING</code></td><td>the container is up — <em>not</em> necessarily healthy</td><td>the load balancer's target health is the only opinion that counts for traffic</td></tr>
+      <tr><td><code>DRAINING</code></td><td>deregistered from the target group, finishing in-flight requests</td><td>new connections stop; existing ones complete</td></tr>
+      <tr><td><code>STOPPED</code></td><td>gone, with a reason and an exit code</td><td>the diagnostic ladder on the <a href="diagnostics.html">diagnostics page</a></td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout">
+    <p><strong><code>RUNNING</code> is not <code>healthy</code>.</strong> A task can be running with a
+    crashed worker, an unready database pool, or a health endpoint that returns 500. The ECS service
+    and the load balancer hold two independent opinions, and users only see the second one.</p>
+  </div>
+
+  <h2 id="the-rolling-deploy-in-five-steps">The rolling deploy, in five steps</h2>
+
+  <svg class="fc" viewBox="0 0 900 340" role="img" aria-label="Rolling deployment: a new task definition revision starts replacement tasks, they become healthy and register, old tasks drain, and the service returns to steady state — or the circuit breaker rolls back">
+    <defs>
+      <marker id="d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+      </marker>
+    </defs>
+
+    <rect class="box" x="12" y="20" width="196" height="66" rx="10"></rect>
+    <text class="t" x="28" y="46">New revision</text>
+    <text class="s" x="28" y="64">task definition vN+1</text>
+
+    <rect class="box" x="238" y="20" width="196" height="66" rx="10"></rect>
+    <text class="t" x="254" y="46">Start replacements</text>
+    <text class="s" x="254" y="64">scheduler places new tasks</text>
+
+    <rect class="box" x="464" y="20" width="196" height="66" rx="10"></rect>
+    <text class="t" x="480" y="46">Wait for healthy</text>
+    <text class="s" x="480" y="64">target group reports healthy</text>
+
+    <rect class="box" x="690" y="20" width="198" height="66" rx="10"></rect>
+    <text class="t" x="706" y="46">Drain the old</text>
+    <text class="s" x="706" y="64">SIGTERM, then stop</text>
+
+    <rect class="box box-ok" x="238" y="140" width="422" height="66" rx="10"></rect>
+    <text class="t" x="254" y="166">Steady state: desired count, all healthy</text>
+    <text class="s" x="254" y="184">the deploy is finished — only now is it safe to say so</text>
+
+    <rect class="box box-bad" x="238" y="240" width="650" height="76" rx="10"></rect>
+    <text class="t" x="254" y="266">New tasks never become healthy</text>
+    <text class="s" x="254" y="284">Without a circuit breaker the service keeps launching and killing tasks forever,</text>
+    <text class="s" x="254" y="300">while old tasks stay in place — a restart loop with no end and no rollback</text>
+
+    <line class="edge" x1="209" y1="53" x2="236" y2="53" marker-end="url(#d)"></line>
+    <line class="edge" x1="435" y1="53" x2="462" y2="53" marker-end="url(#d)"></line>
+    <line class="edge" x1="661" y1="53" x2="688" y2="53" marker-end="url(#d)"></line>
+    <path class="edge" d="M788 88 L788 120 L449 120 L449 138" marker-end="url(#d)"></path>
+    <path class="edge edge-bad" d="M562 88 L562 238" marker-end="url(#d)"></path>
+    <text class="lbl" x="572" y="100">health check never passes</text>
+  </svg>
+
+  <h2 id="the-two-percentages">The two percentages</h2>
+  <p>
+    <code>maximumPercent</code> is the ceiling on tasks during the deploy;
+    <code>minimumHealthyPercent</code> is the floor. Their difference is the room the scheduler has to
+    work in — and the arithmetic is unforgiving.
+  </p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>desired = 2</th><th>What happens</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>min 100%, max 200%</td><td>up to 4 tasks: start 2 new, wait healthy, stop 2 old</td><td>zero downtime, double capacity for a moment</td></tr>
+      <tr><td>min 100%, max 100%</td><td>cannot start a new task without stopping an old one</td><td>deploys stall — a self-inflicted deadlock</td></tr>
+      <tr><td>min 0%, max 100%</td><td>stop everything, then start</td><td>outage by design; acceptable only behind a queue</td></tr>
+      <tr><td>min 50%, max 100%</td><td>one task keeps serving while one is replaced</td><td>one task carries the full load — fine at low traffic, fragile under it</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note-os">
+    <span class="tag">in your OS</span>
+    <p>This is the rolling restart you already know from <code>systemctl reload-or-restart</code> on a
+    fleet: keep enough workers serving, replace the rest, repeat. The percentages are just the
+    explicit version of "how many may I take down at once".</p>
+  </div>
+
+  <h2 id="the-circuit-breaker">The circuit breaker</h2>
+  <p>
+    A rolling deploy assumes the new tasks will eventually be healthy. When that assumption is false —
+    bad image, broken config, a secret that no longer resolves — you want the platform to stop and put
+    the old version back, not to try forever.
+  </p>
+  <pre><code>deployment_configuration {
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+}</code></pre>
+  <ul>
+    <li>ECS counts consecutive failed task launches. Three failures in a row and the deployment is marked failed.</li>
+    <li><code>rollback = true</code> restores the previous task definition. Without it, the service stays stuck mid-deploy.</li>
+    <li>For "healthy but wrong" (errors spiking while targets are green), the alarm-based rollback is the tool: <code>alarms { alarm_names = [...], rollback = true }</code>.</li>
+  </ul>
+
+  <div class="callout bad">
+    <p><strong>Why this matters more in this stack than usual.</strong> The task definition points at
+    <code>:latest</code> on a <code>MUTABLE</code> repository. That means the same task definition can
+    produce different code tomorrow. Without a circuit breaker and a rollback path, "roll back" means
+    rebuilding and pushing an image — not flipping a revision. Immutable tags plus a circuit breaker is
+    the cheap version of supply-chain safety; <code>:latest</code> plus retries is the expensive one.</p>
+  </div>
+
+  <h2 id="two-controllers-that-must-agree">Two controllers that must agree</h2>
+  <p>
+    Autoscaling in ECS is two control loops, and they are not aware of each other's limits. The service
+    controller decides <em>how many tasks</em>; the capacity provider decides <em>how many instances</em>.
+    When the second one is capped, the first one's decisions turn into tasks stuck in
+    <code>PROVISIONING</code>.
+  </p>
+
+  <svg class="fc" viewBox="0 0 900 250" role="img" aria-label="Two control loops: the ECS service scales task count from a metric, the capacity provider scales instance count, and a capped ASG leaves tasks waiting in PROVISIONING">
+    <defs>
+      <marker id="e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+      </marker>
+    </defs>
+
+    <rect class="box" x="10" y="20" width="230" height="76" rx="10"></rect>
+    <text class="t" x="26" y="46">Metric</text>
+    <text class="s" x="26" y="64">CPU / memory / requests</text>
+    <text class="s" x="26" y="80">per target</text>
+
+    <rect class="box" x="10" y="140" width="230" height="76" rx="10"></rect>
+    <text class="t" x="26" y="166">Capacity provider</text>
+    <text class="s" x="26" y="184">managed scaling, target</text>
+    <text class="s" x="26" y="200">capacity 100%</text>
+
+    <rect class="box box-hi" x="320" y="20" width="240" height="76" rx="10"></rect>
+    <text class="t" x="336" y="46">ECS service</text>
+    <text class="s" x="336" y="64">desired count goes up</text>
+    <text class="s" x="336" y="80">or down</text>
+
+    <rect class="box" x="320" y="140" width="240" height="76" rx="10"></rect>
+    <text class="t" x="336" y="166">Auto Scaling group</text>
+    <text class="s" x="336" y="184">instances in, instances out</text>
+    <text class="s" x="336" y="200">bounded by max_size</text>
+
+    <rect class="box box-ok" x="632" y="20" width="254" height="76" rx="10"></rect>
+    <text class="t" x="648" y="46">More tasks, placed</text>
+    <text class="s" x="648" y="64">each takes an ENI and an IP</text>
+    <text class="s" x="648" y="80">from the private subnets</text>
+
+    <rect class="box box-bad" x="632" y="140" width="254" height="76" rx="10"></rect>
+    <text class="t" x="648" y="166">Tasks stuck in PROVISIONING</text>
+    <text class="s" x="648" y="184">the service asked for capacity</text>
+    <text class="s" x="648" y="200">the ASG could not provide</text>
+
+    <line class="edge" x1="241" y1="58" x2="318" y2="58" marker-end="url(#e)"></line>
+    <line class="edge" x1="241" y1="178" x2="318" y2="178" marker-end="url(#e)"></line>
+    <line class="edge" x1="561" y1="58" x2="630" y2="58" marker-end="url(#e)"></line>
+    <line class="edge edge-dash" x1="561" y1="178" x2="630" y2="178" marker-end="url(#e)"></line>
+    <line class="edge" x1="440" y1="96" x2="440" y2="138" marker-end="url(#e)"></line>
+    <text class="lbl" x="450" y="120">needs instances</text>
+  </svg>
+
+  <p>
+    Target tracking is reactive by nature. A new task needs a node (or a slot on one), an image pull,
+    application boot and a health check to pass — a minute or two on a good day. Two consequences worth
+    internalising: scale-out always lags the traffic spike, and a scale-in that is too eager will be
+    immediately undone by the next spike.
+  </p>
+
+  <h2 id="spot-interruption-is-a-scheduled-event">Spot interruption is a scheduled event</h2>
+  <ul>
+    <li>Spot capacity can be reclaimed with a two-minute warning. ECS drains the task, then stops it.</li>
+    <li>A <code>capacity_provider_strategy</code> with weight 100 on Spot means <em>all</em> desired tasks are exposed to that single pool.</li>
+    <li>With an on-demand base (a small on-demand weight, or a base count) a reclaimed pool leaves something serving.</li>
+    <li>Two minutes is the budget for your shutdown hook: stop consuming, finish in-flight work, exit 0. An app that ignores SIGTERM gets SIGKILLed and looks like a crash (exit <code>137</code>).</li>
+  </ul>
+
+  <h2 id="reading-a-deploy-in-flight">Reading a deploy in flight</h2>
+  <pre><code>aws ecs describe-services --cluster &lt;cluster&gt; --services &lt;service&gt; \
+  --query 'services[0].{desired:desiredCount,running:runningCount,
+           deployments:deployments[].{status:status,state:rolloutState,
+           running:runningCount,desired:desiredCount}}'
+
+aws ecs describe-services --cluster &lt;cluster&gt; --services &lt;service&gt; \
+  --query 'services[0].events[:5].[createdAt,message]'</code></pre>
+  <p class="small muted">
+    <code>rolloutState</code> is the honest field: <code>IN_PROGRESS</code> that never becomes
+    <code>COMPLETED</code> is the signature of a health check that will not pass, or of capacity that
+    will not appear.
+  </p>
+
+  <h2 id="check-yourself">Check yourself</h2>
+
+  <div class="card quiz" data-answer="2">
+    <p class="q">1. A service with <code>desired = 2</code> runs <code>min 100%, max 100%</code>. What happens on deploy?</p>
+    <div class="opts">
+      <button>It replaces one task at a time, with no downtime</button>
+      <button>It runs four tasks at once, briefly</button>
+      <button>It cannot start a replacement without stopping a running task, so the deploy stalls</button>
+    </div>
+    <p class="explain">The floor and the ceiling are the same number: there is no room to overlap old and new.</p>
+  </div>
+
+  <div class="card quiz" data-answer="1">
+    <p class="q">2. Tasks scale up but sit in <code>PROVISIONING</code>. Where do you look?</p>
+    <div class="opts">
+      <button>The task role's IAM policy</button>
+      <button>The capacity side: ASG max size, free IPs in the subnets, ENI limits per instance</button>
+      <button>The load balancer's listener rules</button>
+    </div>
+    <p class="explain">PROVISIONING means nothing was placed. IAM and listeners are irrelevant before a task exists.</p>
+  </div>
+
+  <div class="card quiz" data-answer="0">
+    <p class="q">3. Why is a circuit breaker with rollback more valuable here than in a stack pinned to immutable tags?</p>
+    <div class="opts">
+      <button>Because <code>:latest</code> plus a MUTABLE repository means "the previous version" is not a stable artifact</button>
+      <button>Because circuit breakers only work with mutable tags</button>
+      <button>Because rollback is impossible with immutable tags</button>
+    </div>
+    <p class="explain">With a stable, immutable tag a rollback is just pointing back at it. With <code>:latest</code>, rolling back means rebuilding an image that still exists nowhere.</p>
+  </div>
+
+  <div class="pager">
+    <a href="secrets.html"><small>Back</small>← Secrets and runtime config</a>
+    <a class="next" href="data.html"><small>Next</small>The data tier →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="assets/nav.js"></script>
+</body>
+</html>

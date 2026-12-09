@@ -25,18 +25,33 @@ python3 -m http.server 8765          # http://localhost:8765
 | 6 | [`simulator.html`](simulator.html) | Break a layer, watch where the packet stops |
 | — | [`recap.html`](recap.html) | Mental model, decision tree, five quiz questions |
 
-20 multiple-choice questions across five pages, each with a written explanation.
+Reference pages, for looking things up rather than reading in order:
+
+| Page | Use it when |
+|---|---|
+| [`diagnostics.html`](diagnostics.html) | something is broken — 13 real error strings mapped to the layer that owns them |
+| [`secrets.html`](secrets.html) | config, secrets, rotation, KMS, "it died before logging anything" |
+| [`deploy.html`](deploy.html) | a deploy or a scale-out will not settle |
+| [`data.html`](data.html) | RDS / EFS / broker / cache connectivity |
+| [`variables.html`](variables.html) | an `envrc` value is doing something you did not expect |
+
+32 multiple-choice questions across nine pages, each with a written explanation.
 
 ## Repo layout
 
 ```
-index.html  foundations.html  routing.html  dns.html
-containers.html  terraform.html  simulator.html  recap.html
+index.html  foundations.html  routing.html  dns.html  containers.html
+terraform.html  simulator.html  recap.html
+diagnostics.html  secrets.html  deploy.html  data.html  variables.html
 assets/
-  style.css   single stylesheet, dark theme
-  nav.js      builds the header nav, wires the quiz cards
-  cidr.js     CIDR calculator
-  sim.js      12-control packet-path simulator
+  style.css        single stylesheet: dark theme, flowcharts, error cards, print
+  nav.js           nav, quiz engine, offline search
+  search-data.js   generated corpus (window.AFG_SEARCH) — do not edit by hand
+  cidr.js          CIDR calculator
+  sim.js           12-control packet-path simulator
+tools/
+  check.py                 links, heading ids, quiz answer indices, nav coverage
+  build_search_index.py    regenerates assets/search-data.js + index.json
 AGENTS.md     orientation for coding agents working in this repo
 index.json    machine-readable map: pages, headings, quizzes, Terraform refs
 ```
@@ -48,7 +63,18 @@ the site has to keep working from `file://` with no toolchain. If you add a less
 header/footer from a neighbour and add the page to the `PAGES` array in `assets/nav.js`.
 
 Heading `id`s exist on every `h1`–`h3`, so sections are directly linkable
-(`routing.html#the-classic-nacl-mistake`).
+(`routing.html#the-classic-nacl-mistake`). After editing, regenerate the search corpus and run the
+checker:
+
+```bash
+python3 tools/build_search_index.py   # search-data.js + index.json
+python3 tools/check.py                # links, ids, quiz indices, nav coverage
+```
+
+## Keyboard
+
+`⌘K` or `/` opens search over every section and every error string; `↑`/`↓` and `Enter` navigate.
+Quiz answers can be retried, and progress per page is kept in `localStorage`.
 
 ## Scope
 

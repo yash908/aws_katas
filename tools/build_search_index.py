@@ -82,6 +82,60 @@ def main():
     size = os.path.getsize(OUT)
     print(f"{len(records)} sections from {len(pages)} pages → {os.path.relpath(OUT, ROOT)} ({size//1024} KB)")
 
+    write_manifest(pages)
+
+
+ROLES = {
+    "index.html": "start",
+    "foundations.html": "Lesson 1",
+    "routing.html": "Lesson 2",
+    "dns.html": "Lesson 3",
+    "containers.html": "Lesson 4",
+    "terraform.html": "Lesson 5",
+    "simulator.html": "Lesson 6",
+    "recap.html": "recap",
+    "diagnostics.html": "reference",
+    "secrets.html": "reference",
+    "deploy.html": "reference",
+    "data.html": "reference",
+    "variables.html": "reference",
+}
+
+QUIZ = re.compile(r'<div class="card quiz" data-answer="(\d+)"(.*?)</div>', re.S)
+
+
+def write_manifest(pages):
+    """index.json — the machine-readable map (also what a future search UI could load)."""
+    import json
+    out = {"repo": "yash908/aws_katas", "branch": "main", "pages": []}
+    for page in pages:
+        with open(os.path.join(ROOT, page), encoding="utf-8") as fh:
+            src = fh.read()
+        title = re.search(r"<title>(.*?)</title>", src, re.S)
+        heads = [{"level": int(m.group(1)), "id": m.group(2), "text": plain(m.group(3))}
+                 for m in HEADING.finditer(src)]
+        tf = re.findall(r'<p class="tf-file-tag">(.*?)</p>', src)
+        out["pages"].append({
+            "file": page,
+            "role": ROLES.get(page, "page"),
+            "title": plain(title.group(1)) if title else page,
+            "bytes": len(src.encode("utf-8")),
+            "headings": heads,
+            "quizzes": len(QUIZ.findall(src)),
+            "code_blocks": src.count("<pre>"),
+            "terraform_files": [plain(t) for t in tf],
+        })
+    out["totals"] = {
+        "pages": len(out["pages"]),
+        "headings": sum(len(p["headings"]) for p in out["pages"]),
+        "quizzes": sum(p["quizzes"] for p in out["pages"]),
+        "code_blocks": sum(p["code_blocks"] for p in out["pages"]),
+        "html_bytes": sum(p["bytes"] for p in out["pages"]),
+    }
+    with open(os.path.join(ROOT, "index.json"), "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
+    print("manifest → index.json:", out["totals"])
+
 
 if __name__ == "__main__":
     main()

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>envrc → resources — what each variable actually does</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Reference · envrc</div>
+  <h1 id="from-an-environment-variable-to-a-running-resource">From an environment variable to a running resource</h1>
+  <p class="lede">
+    <code>envrc.uat</code> is not application configuration. It is the input to Terraform: every
+    <code>TF_VAR_</code> line either names a piece of infrastructure that already exists or decides
+    whether this stack creates one. Reading that file is the fastest way to learn what the stack owns
+    and what it merely borrows — and the fastest way to see why two environments behave differently
+    with the same code.
+  </p>
+
+  <h2 id="how-a-variable-becomes-a-resource">How a variable becomes a resource</h2>
+
+  <svg class="fc" viewBox="0 0 900 250" role="img" aria-label="An envrc file is sourced into the shell, the TF_VAR_ prefix becomes a Terraform input variable, the plan compares it to state, and the apply reaches the AWS API">
+    <defs>
+      <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+      </marker>
+    </defs>
+
+    <rect class="box" x="10" y="30" width="186" height="80" rx="10"></rect>
+    <text class="t" x="26" y="58">envrc.uat</text>
+    <text class="m" x="26" y="78">export TF_VAR_x=…</text>
+    <text class="s" x="26" y="96">plain shell syntax</text>
+
+    <rect class="box" x="226" y="30" width="176" height="80" rx="10"></rect>
+    <text class="t" x="242" y="58">Shell</text>
+    <text class="m" x="242" y="78">set -a; . ./envrc</text>
+    <text class="s" x="242" y="96">every TF_VAR_ becomes</text>
+
+    <rect class="box box-hi" x="432" y="30" width="186" height="80" rx="10"></rect>
+    <text class="t" x="448" y="58">Terraform input</text>
+    <text class="m" x="448" y="78">var.&lt;name&gt;</text>
+    <text class="s" x="448" y="96">typed by variables.tf</text>
+
+    <rect class="box" x="648" y="30" width="240" height="80" rx="10"></rect>
+    <text class="t" x="664" y="58">Plan, then apply</text>
+    <text class="s" x="664" y="78">compared against the state</text>
+    <text class="s" x="664" y="96">in S3 — the diff is the decision</text>
+
+    <rect class="box box-ok" x="226" y="160" width="662" height="72" rx="10"></rect>
+    <text class="t" x="242" y="186">Resources: created by this stack, or referenced from another one</text>
+    <text class="s" x="242" y="204">the same variable can be the difference between "I own it" and "I hope someone else does"</text>
+
+    <line class="edge" x1="197" y1="70" x2="224" y2="70" marker-end="url(#g)"></line>
+    <line class="edge" x1="403" y1="70" x2="430" y2="70" marker-end="url(#g)"></line>
+    <line class="edge" x1="619" y1="70" x2="646" y2="70" marker-end="url(#g)"></line>
+    <path class="edge" d="M768 112 L768 138 L557 138 L557 158" marker-end="url(#g)"></path>
+  </svg>
+
+  <div class="callout warn">
+    <p><strong>A renamed variable is a destroy.</strong> If a <code>TF_VAR_</code> name changes and the
+    matching <code>variable</code> block is not kept, Terraform sees "input gone" and plans a replacement
+    — for something like <code>existing_vpc_id</code> that plan can read as
+    <em>destroy the network</em>. Read the plan before you apply it, always.</p>
+  </div>
+
+  <h2 id="the-three-categories">The three categories</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Category</th><th>Looks like</th><th>What can go wrong</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Borrowed infrastructure</strong></td><td><code>create_new_vpc=false</code>, <code>existing_vpc_id</code>, <code>private_subnet_ids</code></td><td>The values must match reality. A subnet ID from another account or region fails at plan time; a stale one fails at apply.</td></tr>
+      <tr><td><strong>Created by this stack</strong></td><td><code>services</code>, <code>service_ports</code>, <code>nr_tasks</code>, <code>use_quay_repo</code></td><td>The stack owns the lifecycle. Deleting a value deletes the resource.</td></tr>
+      <tr><td><strong>Gates</strong></td><td><code>create_spot_asg</code>, <code>provision_vpc_peering</code>, <code>use_spot_capacity_provider</code></td><td>They turn blocks into <code>count = 0</code>. The architecture you read in the code is not necessarily the one running.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="the-variables-this-guide-quotes">The variables this guide quotes</h2>
+  <p class="small muted">
+    This is the set named in <a href="terraform.html">Lesson 5</a> and in the comments of the envrc files
+    it quotes — not the complete file. The authoritative list is always
+    <code>grep -o 'TF_VAR_[a-z_]*' envrc.uat | sort -u</code>.
+  </p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>Variable</th><th>Controls</th><th>If it is wrong</th></tr></thead>
+    <tbody>
+      <tr><td><code>create_new_vpc</code></td><td>whether the stack makes a VPC or attaches to one</td><td><code>false</code> means the routes and NAT belong to another stack — debugging here is looking in the wrong repo</td></tr>
+      <tr><td><code>existing_vpc_id</code></td><td>which network everything lands in</td><td>resources attach to the wrong VPC; security groups reference a network nothing else is in</td></tr>
+      <tr><td><code>private_subnet_ids</code></td><td>the actual subnets tasks are placed in</td><td>a subnet in one AZ only → tasks all land in one place; a subnet you do not expect → "why is this in <code>1b</code>"</td></tr>
+      <tr><td><code>private_subnets</code></td><td>the CIDR strings used in security group rules</td><td>mismatch with <code>private_subnet_ids</code> is the quiet bug: rules describe a range nothing uses</td></tr>
+      <tr><td><code>public_subnets</code> / <code>public_subnet_ids</code></td><td>whether this stack has public subnets of its own</td><td>empty lists with an internet-facing ALB means the public subnets are somebody else's — know which</td></tr>
+      <tr><td><code>cidr</code>, <code>azs</code></td><td>the VPC range and AZ spread</td><td>overlapping ranges kill peering; one AZ kills availability</td></tr>
+      <tr><td><code>single_nat_gateway</code> / <code>one_nat_gateway_per_az</code></td><td>cost versus resilience for outbound traffic</td><td>one NAT is one point of failure for every private task's egress</td></tr>
+      <tr><td><code>provision_vpc_peering</code>, <code>vpc_peer_id</code>, <code>vpc_peer_region</code></td><td>whether a peering connection exists at all</td><td><code>"no"</code> keeps <code>count = 0</code>; "yes" without routes on both sides is the classic half-done job</td></tr>
+      <tr><td><code>services</code></td><td>the list every per-service resource is indexed by</td><td><strong>order is a contract</strong> — see below</td></tr>
+      <tr><td><code>service_ports</code>, <code>service_cpu</code>, <code>service_memory</code></td><td>per-service arrays, matched <em>by position</em></td><td>reordering <code>services</code> silently re-wires them</td></tr>
+      <tr><td><code>nr_tasks</code></td><td>desired count per service</td><td>more tasks than the cluster can place → <code>PROVISIONING</code></td></tr>
+      <tr><td><code>create_spot_asg</code>, <code>use_spot_capacity_provider</code></td><td>whether Spot capacity exists and is used</td><td>a Spot provider referenced while the ASG is disabled is a plan-time failure</td></tr>
+      <tr><td><code>use_quay_repo</code></td><td>ECR versus an external registry</td><td><code>true</code> skips ECR entirely and changes which credentials the pull needs</td></tr>
+      <tr><td><code>container_healthcheck_command</code></td><td>the in-container health probe</td><td>a probe that exits 0 before the app is ready marks tasks healthy too early</td></tr>
+      <tr><td><code>service_discovery_namespace</code></td><td>the Cloud Map namespace name</td><td>a changed namespace breaks every caller that resolves the old name</td></tr>
+      <tr><td><code>max_5xx_errors</code>, <code>max_unhealthy_instances</code></td><td>alarm thresholds</td><td>too high pages nobody; too low pages everybody, and then nobody</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="order-is-a-contract">Order is a contract</h2>
+  <p>
+    Every per-service array is read with <code>count.index</code>. <code>services[0]</code> gets
+    <code>service_ports[0]</code>, <code>service_memory[0]</code> and <code>nr_tasks[0]</code>. Nothing
+    in Terraform ties them together by name — only by position. So this:
+  </p>
+  <pre><code>services   = ["api", "wiremock"]
+service_ports  = ["9092", "8080"]
+service_memory = ["2048", "1024"]</code></pre>
+  <p>
+    …is a completely different deployment from the same file with the services swapped. The plan stays
+    valid, the apply succeeds, and the only symptom is a service that suddenly asks for the wrong port
+    and twice the memory. Treat the list as a schema: append, never reorder.
+  </p>
+
+  <div class="note-os">
+    <span class="tag">in your OS</span>
+    <p>Positional arguments: <code>mv old new</code> works because argument one means source and two
+    means destination. Swap them and the command is still valid, still runs, and does something else
+    entirely. Same failure, same lesson.</p>
+  </div>
+
+  <h2 id="strings-that-look-like-booleans">Strings that look like booleans</h2>
+  <p>
+    <code>TF_VAR_provision_vpc_peering = "yes"</code> is a string compared to a string
+    (<code>== "yes" ? 1 : 0</code>). <code>TF_VAR_create_new_vpc=false</code> is a string that Terraform
+    converts because <code>variables.tf</code> declares it <code>bool</code>. Both work — but they fail
+    differently: setting <code>provision_vpc_peering = "true"</code> is silently <em>not</em> "yes". When
+    a gate seems ignored, read the comparison in the resource before you trust the value in the env
+    file.
+  </p>
+
+  <h2 id="reading-the-file-without-guessing">Reading the file without guessing</h2>
+  <pre><code># every variable the file sets, one per line
+grep -o 'TF_VAR_[a-z_A-Z]*' envrc.uat | sort -u
+
+# what Terraform thinks a variable is, given variables.tf
+terraform console &lt;&lt;&lt;'var.service_memory'
+
+# the plan, with the env file loaded — the only honest summary of what changes
+set -a; . ./envrc.uat; set +a
+terraform plan -out=tfplan</code></pre>
+
+  <h2 id="check-yourself">Check yourself</h2>
+
+  <div class="card quiz" data-answer="2">
+    <p class="q">1. Someone reorders the <code>services</code> list from <code>["api","wiremock"]</code> to <code>["wiremock","api"]</code>. What breaks?</p>
+    <div class="opts">
+      <button>Nothing — Terraform matches services by name</button>
+      <button>The plan fails with a type error</button>
+      <button>Ports, CPU, memory and desired count follow position, so each service inherits the other's values</button>
+    </div>
+    <p class="explain">Every per-service resource uses <code>count.index</code>. There is no name-based join anywhere in the file.</p>
+  </div>
+
+  <div class="card quiz" data-answer="1">
+    <p class="q">2. <code>create_new_vpc = false</code>. Where are the route tables you should be reading?</p>
+    <div class="opts">
+      <button>In this stack's <code>vpc.tf</code>, commented out at the top</button>
+      <button>In whichever stack owns the borrowed VPC — this repo does not create them</button>
+      <button>Nowhere; a borrowed VPC has no route tables</button>
+    </div>
+    <p class="explain">The ECS stack consumes someone else's network. Its own <code>vpc.tf</code> is switched off with <code>count = 0</code>.</p>
+  </div>
+
+  <div class="card quiz" data-answer="0">
+    <p class="q">3. Which pair most directly produces tasks stuck in <code>PROVISIONING</code>?</p>
+    <div class="opts">
+      <button><code>service_memory</code> larger than the memory a node can offer, or <code>nr_tasks</code> beyond what the ASG can host</button>
+      <button><code>private_subnets</code> not matching <code>private_subnet_ids</code></button>
+      <button><code>max_5xx_errors</code> set too low</button>
+    </div>
+    <p class="explain">Placement needs memory, ENIs and instances. A CIDR mismatch breaks filtering, not placement; alarm thresholds only page people.</p>
+  </div>
+
+  <div class="pager">
+    <a href="data.html"><small>Back</small>← The data tier</a>
+    <a class="next" href="recap.html"><small>Next</small>Recap →</a>
+  </div>
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="assets/nav.js"></script>
+</body>
+</html>

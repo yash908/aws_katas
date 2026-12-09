@@ -15,7 +15,11 @@
 
   /* Reference material: everything that is looked up, not read in order. */
   var MORE = [
-    { href: "diagnostics.html", label: "Error diagnostics" }
+    { href: "diagnostics.html", label: "Error diagnostics" },
+    { href: "secrets.html", label: "Secrets & runtime config" },
+    { href: "deploy.html", label: "Deploy safety" },
+    { href: "data.html", label: "Data tier" },
+    { href: "variables.html", label: "envrc → resources" }
   ];
 
   var STORE_KEY = "afg.v2.";
@@ -237,7 +241,14 @@
 
   function search(query) {
     var terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!terms.length) return corpus.slice(0, 8);
+    if (!terms.length) {
+      /* empty query: one entry per page, so the panel is a table of contents */
+      var seen = {}, first = [];
+      for (var i = 0; i < corpus.length; i++) {
+        if (!seen[corpus[i].p]) { seen[corpus[i].p] = 1; first.push(corpus[i]); }
+      }
+      return first;
+    }
     var scored = [];
     for (var i = 0; i < corpus.length; i++) {
       var item = corpus[i];
