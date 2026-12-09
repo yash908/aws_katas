@@ -12,6 +12,7 @@
 
   var PAGES = [
     { href: "index.html", label: "Start" },
+    { href: "lessons/00-from-scratch.html", label: "From scratch" },
     { href: "lessons/01-foundations.html", label: "Foundations" },
     { href: "lessons/02-routing.html", label: "Routing" },
     { href: "lessons/03-dns.html", label: "Route 53" },

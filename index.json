@@ -6,7 +6,7 @@
       "file": "index.html",
       "role": "start",
       "title": "AWS Field Guide — start here",
-      "bytes": 10049,
+      "bytes": 8816,
       "headings": [
         {
           "level": 1,
@@ -16,7 +16,7 @@
         {
           "level": 3,
           "id": "guided-path",
-          "text": "Guided path"
+          "text": "One guided path"
         },
         {
           "level": 3,
@@ -30,6 +30,11 @@
         },
         {
           "level": 2,
+          "id": "the-course",
+          "text": "The course"
+        },
+        {
+          "level": 2,
           "id": "the-mental-model-four-different-jobs",
           "text": "The mental model: four different jobs"
         },
@@ -37,41 +42,6 @@
           "level": 2,
           "id": "the-running-example",
           "text": "The running example"
-        },
-        {
-          "level": 2,
-          "id": "lessons",
-          "text": "Lessons"
-        },
-        {
-          "level": 3,
-          "id": "vpcs-subnets-and-ip-addresses",
-          "text": "VPCs, subnets, and IP addresses"
-        },
-        {
-          "level": 3,
-          "id": "routing-and-security",
-          "text": "Routing and security"
-        },
-        {
-          "level": 3,
-          "id": "route-53-and-service-discovery",
-          "text": "Route 53 and service discovery"
-        },
-        {
-          "level": 3,
-          "id": "ecr-ecs-and-cloudwatch",
-          "text": "ECR, ECS, and CloudWatch"
-        },
-        {
-          "level": 3,
-          "id": "terraform-annotated",
-          "text": "Terraform, annotated"
-        },
-        {
-          "level": 3,
-          "id": "packet-simulator-2",
-          "text": "Packet simulator"
         },
         {
           "level": 2,
@@ -114,10 +84,66 @@
       "terraform_files": []
     },
     {
+      "file": "lessons/00-from-scratch.html",
+      "role": "page",
+      "title": "From scratch: one request between two machines",
+      "bytes": 9275,
+      "headings": [
+        {
+          "level": 1,
+          "id": "from-scratch-one-request-between-two-machines",
+          "text": "From scratch: one request between two machines"
+        },
+        {
+          "level": 2,
+          "id": "two-machines",
+          "text": "Two programs, one message"
+        },
+        {
+          "level": 2,
+          "id": "the-name",
+          "text": "Names are for people, addresses are for packets"
+        },
+        {
+          "level": 2,
+          "id": "the-socket",
+          "text": "A socket is an address, a port, and a promise"
+        },
+        {
+          "level": 2,
+          "id": "the-handshake",
+          "text": "TCP, TLS, and where the milliseconds go"
+        },
+        {
+          "level": 2,
+          "id": "the-program",
+          "text": "The server is a loop"
+        },
+        {
+          "level": 2,
+          "id": "the-database",
+          "text": "The request needs something to remember"
+        },
+        {
+          "level": 2,
+          "id": "the-map",
+          "text": "Every one of these has an AWS name"
+        },
+        {
+          "level": 2,
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 3,
+      "code_blocks": 1,
+      "terraform_files": []
+    },
+    {
       "file": "lessons/01-foundations.html",
       "role": "Lesson 1",
       "title": "Lesson 1 — VPCs, subnets, and IP addresses",
-      "bytes": 11547,
+      "bytes": 11640,
       "headings": [
         {
           "level": 1,
@@ -178,7 +204,7 @@
       "file": "lessons/02-routing.html",
       "role": "Lesson 2",
       "title": "Lesson 2 — Routing and security",
-      "bytes": 9711,
+      "bytes": 9804,
       "headings": [
         {
           "level": 1,
@@ -239,7 +265,7 @@
       "file": "lessons/03-dns.html",
       "role": "Lesson 3",
       "title": "Lesson 3 — Route 53 and service discovery",
-      "bytes": 8961,
+      "bytes": 9054,
       "headings": [
         {
           "level": 1,
@@ -285,7 +311,7 @@
       "file": "lessons/04-containers.html",
       "role": "Lesson 4",
       "title": "Lesson 4 — ECR, ECS, and CloudWatch",
-      "bytes": 10281,
+      "bytes": 10374,
       "headings": [
         {
           "level": 1,
@@ -346,7 +372,7 @@
       "file": "lessons/05-terraform.html",
       "role": "Lesson 5",
       "title": "Lesson 5 — Terraform, annotated",
-      "bytes": 19770,
+      "bytes": 19863,
       "headings": [
         {
           "level": 1,
@@ -422,7 +448,7 @@
       "file": "lessons/06-simulator.html",
       "role": "Lesson 6",
       "title": "Packet simulator — break it and find out where",
-      "bytes": 6874,
+      "bytes": 6967,
       "headings": [
         {
           "level": 1,
@@ -458,7 +484,7 @@
       "file": "lessons/07-recap.html",
       "role": "recap",
       "title": "Recap and self-check",
-      "bytes": 9643,
+      "bytes": 9736,
       "headings": [
         {
           "level": 1,
@@ -762,10 +788,10 @@
     }
   ],
   "totals": {
-    "pages": 13,
-    "headings": 121,
-    "quizzes": 32,
-    "code_blocks": 24,
-    "html_bytes": 177380
+    "pages": 14,
+    "headings": 124,
+    "quizzes": 35,
+    "code_blocks": 25,
+    "html_bytes": 186073
   }
 }

@@ -19,10 +19,15 @@
   </p>
 
   <div class="grid three">
-    <div class="tile"><div class="num">6 LESSONS + RECAP</div><h3 id="guided-path">Guided path</h3><p>Read in order, or jump to the topic you need.</p></div>
+    <div class="tile"><div class="num">8 UNITS · 48 STEPS</div><h3 id="guided-path">One guided path</h3><p>Start at the top and keep pressing Next. Your place is remembered.</p></div>
     <div class="tile"><div class="num">INTERACTIVE</div><h3 id="packet-simulator">Packet simulator</h3><p>Break a route, DNS record, or security rule and watch traffic fail at the right layer.</p></div>
     <div class="tile"><div class="num">REAL TF</div><h3 id="annotated-terraform">Annotated Terraform</h3><p>Line-by-line commentary on the actual <code>deployment/ecs</code> files, values genericized.</p></div>
   </div>
+
+  <h2 id="the-course">The course</h2>
+  <p>Eight units, forty-eight steps, in the order they make sense. Start at the top; the page you are
+  on is remembered in this browser, so <em>Continue</em> always takes you back to the right step.</p>
+  <div id="course-outline"></div>
 
   <h2 id="the-mental-model-four-different-jobs">The mental model: four different jobs</h2>
   <p>
@@ -101,38 +106,12 @@
     Lesson 5 shows the disabled block, and nothing else here depends on the peering being live.</p>
   </div>
 
-  <h2 id="lessons">Lessons</h2>
-  <div class="grid two">
-    <a class="tile" href="lessons/01-foundations.html">
-      <div class="num">01</div><h3 id="vpcs-subnets-and-ip-addresses">VPCs, subnets, and IP addresses</h3>
-      <p>Regions, Availability Zones, CIDR math, why subnets get slashed the way they do, reserved addresses, and how a resource actually receives an IP.</p>
-    </a>
-    <a class="tile" href="lessons/02-routing.html">
-      <div class="num">02</div><h3 id="routing-and-security">Routing and security</h3>
-      <p>Route tables, internet gateways, NAT, peering routes, Transit Gateway, plus security groups vs network ACLs.</p>
-    </a>
-    <a class="tile" href="lessons/03-dns.html">
-      <div class="num">03</div><h3 id="route-53-and-service-discovery">Route 53 and service discovery</h3>
-      <p>Public vs private hosted zones, alias records, and why DNS resolving is not the same as traffic arriving.</p>
-    </a>
-    <a class="tile" href="lessons/04-containers.html">
-      <div class="num">04</div><h3 id="ecr-ecs-and-cloudwatch">ECR, ECS, and CloudWatch</h3>
-      <p>Images, task definitions, execution vs task roles, capacity providers, logs, and alarms.</p>
-    </a>
-    <a class="tile" href="lessons/05-terraform.html">
-      <div class="num">05</div><h3 id="terraform-annotated">Terraform, annotated</h3>
-      <p>Your real <code>deployment/ecs</code> files read line by line and tied back to the diagrams.</p>
-    </a>
-    <a class="tile" href="lessons/06-simulator.html">
-      <div class="num">06</div><h3 id="packet-simulator-2">Packet simulator</h3>
-      <p>A rule is broken somewhere in the path. Follow the packet and find which layer stopped it.</p>
-    </a>
-  </div>
 
   <div class="callout ok">
-    <p><strong>How to use this site:</strong> read Lessons 1–4 in order for the concepts, then
-    Lesson 5 to see the same ideas in the eldia-axis Terraform, then Lesson 6 to test yourself
-    by breaking the architecture on purpose. Finish with the <a href="lessons/07-recap.html">recap</a>.</p>
+    <p><strong>How to use this site:</strong> work down the course from Unit 1. Each unit is a handful
+    of steps and ends with a self-check; press <em>Next</em> at the bottom of the page and it marks the
+    step done and loads the following one. When something is broken in production, skip the course and
+    go straight to <a href="reference/diagnostics.html">diagnostics</a>.</p>
   </div>
 
   <div class="callout">
@@ -178,5 +157,7 @@
 
 <footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
 <script src="assets/nav.js"></script>
+<script src="assets/course-data.js"></script>
+<script src="assets/course.js"></script>
 </body>
 </html>
