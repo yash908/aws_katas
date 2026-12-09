@@ -3,336 +3,10 @@
   "branch": "main",
   "pages": [
     {
-      "file": "containers.html",
-      "role": "Lesson 4",
-      "title": "Lesson 4 — ECR, ECS, and CloudWatch",
-      "bytes": 10214,
-      "headings": [
-        {
-          "level": 1,
-          "id": "ecr-ecs-and-cloudwatch-store-it-run-it-watch-it",
-          "text": "ECR, ECS, and CloudWatch: store it, run it, watch it"
-        },
-        {
-          "level": 2,
-          "id": "the-pieces",
-          "text": "The pieces"
-        },
-        {
-          "level": 2,
-          "id": "ecr-storing-the-image",
-          "text": "ECR: storing the image"
-        },
-        {
-          "level": 3,
-          "id": "pushing-an-image",
-          "text": "Pushing an image"
-        },
-        {
-          "level": 2,
-          "id": "ecs-running-the-image",
-          "text": "ECS: running the image"
-        },
-        {
-          "level": 3,
-          "id": "compute-this-deployment-is-ec2-spot-not-fargate",
-          "text": "Compute: this deployment is EC2 + Spot, not Fargate"
-        },
-        {
-          "level": 2,
-          "id": "the-two-iam-roles",
-          "text": "The two IAM roles"
-        },
-        {
-          "level": 2,
-          "id": "cloudwatch-seeing-what-happened",
-          "text": "CloudWatch: seeing what happened"
-        },
-        {
-          "level": 2,
-          "id": "startup-sequence-end-to-end",
-          "text": "Startup sequence, end to end"
-        },
-        {
-          "level": 2,
-          "id": "check-yourself",
-          "text": "Check yourself"
-        }
-      ],
-      "quizzes": 3,
-      "code_blocks": 3,
-      "terraform_files": []
-    },
-    {
-      "file": "data.html",
-      "role": "reference",
-      "title": "The data tier — RDS, EFS, brokers, cache",
-      "bytes": 13056,
-      "headings": [
-        {
-          "level": 1,
-          "id": "the-services-your-task-talks-to",
-          "text": "The services your task talks to"
-        },
-        {
-          "level": 2,
-          "id": "what-is-actually-in-the-path",
-          "text": "What is actually in the path"
-        },
-        {
-          "level": 2,
-          "id": "the-path-inside-one-vpc",
-          "text": "The path inside one VPC"
-        },
-        {
-          "level": 2,
-          "id": "rds",
-          "text": "RDS: a subnet group, not a subnet"
-        },
-        {
-          "level": 2,
-          "id": "efs",
-          "text": "EFS: one mount target per AZ, and a protocol that waits forever"
-        },
-        {
-          "level": 2,
-          "id": "brokers-and-cache",
-          "text": "Brokers and cache: connection state is the thing"
-        },
-        {
-          "level": 2,
-          "id": "same-vpc-versus-someone-elses-vpc",
-          "text": "Same VPC versus someone else's VPC"
-        },
-        {
-          "level": 2,
-          "id": "reading-it-out-loud",
-          "text": "Reading it out loud"
-        },
-        {
-          "level": 2,
-          "id": "check-yourself",
-          "text": "Check yourself"
-        }
-      ],
-      "quizzes": 3,
-      "code_blocks": 1,
-      "terraform_files": []
-    },
-    {
-      "file": "deploy.html",
-      "role": "reference",
-      "title": "Deploy safety — rolling, scaling, and the loop that never ends",
-      "bytes": 15061,
-      "headings": [
-        {
-          "level": 1,
-          "id": "what-a-deploy-actually-does",
-          "text": "What a deploy actually does"
-        },
-        {
-          "level": 2,
-          "id": "the-lifecycle-of-one-task",
-          "text": "The lifecycle of one task"
-        },
-        {
-          "level": 2,
-          "id": "the-rolling-deploy-in-five-steps",
-          "text": "The rolling deploy, in five steps"
-        },
-        {
-          "level": 2,
-          "id": "the-two-percentages",
-          "text": "The two percentages"
-        },
-        {
-          "level": 2,
-          "id": "the-circuit-breaker",
-          "text": "The circuit breaker"
-        },
-        {
-          "level": 2,
-          "id": "two-controllers-that-must-agree",
-          "text": "Two controllers that must agree"
-        },
-        {
-          "level": 2,
-          "id": "spot-interruption-is-a-scheduled-event",
-          "text": "Spot interruption is a scheduled event"
-        },
-        {
-          "level": 2,
-          "id": "reading-a-deploy-in-flight",
-          "text": "Reading a deploy in flight"
-        },
-        {
-          "level": 2,
-          "id": "check-yourself",
-          "text": "Check yourself"
-        }
-      ],
-      "quizzes": 3,
-      "code_blocks": 2,
-      "terraform_files": []
-    },
-    {
-      "file": "diagnostics.html",
-      "role": "reference",
-      "title": "Error diagnostics — read the failure, not the symptom",
-      "bytes": 36009,
-      "headings": [
-        {
-          "level": 1,
-          "id": "read-the-failure-not-the-symptom",
-          "text": "Read the failure, not the symptom"
-        },
-        {
-          "level": 2,
-          "id": "the-four-owners-of-an-error",
-          "text": "The four owners of an error"
-        },
-        {
-          "level": 2,
-          "id": "where-to-look-first",
-          "text": "Where to look first"
-        },
-        {
-          "level": 2,
-          "id": "instrument-the-path-in-four-steps",
-          "text": "Instrument the path in four steps"
-        },
-        {
-          "level": 2,
-          "id": "an-os-and-networking-to-aws-translation",
-          "text": "An OS-and-networking to AWS translation"
-        },
-        {
-          "level": 2,
-          "id": "the-errors-verbatim",
-          "text": "The errors, verbatim"
-        },
-        {
-          "level": 2,
-          "id": "the-numbers-to-memorise",
-          "text": "The numbers to memorise"
-        }
-      ],
-      "quizzes": 0,
-      "code_blocks": 0,
-      "terraform_files": []
-    },
-    {
-      "file": "dns.html",
-      "role": "Lesson 3",
-      "title": "Lesson 3 — Route 53 and service discovery",
-      "bytes": 8901,
-      "headings": [
-        {
-          "level": 1,
-          "id": "route-53-turning-names-into-addresses",
-          "text": "Route 53: turning names into addresses"
-        },
-        {
-          "level": 2,
-          "id": "dns-in-one-sentence",
-          "text": "DNS in one sentence"
-        },
-        {
-          "level": 2,
-          "id": "hosted-zones-public-and-private",
-          "text": "Hosted zones: public and private"
-        },
-        {
-          "level": 2,
-          "id": "alias-records",
-          "text": "Alias records"
-        },
-        {
-          "level": 2,
-          "id": "routing-policies-briefly",
-          "text": "Routing policies, briefly"
-        },
-        {
-          "level": 2,
-          "id": "ecs-service-discovery-the-private-zone-you-get-for-free",
-          "text": "ECS Service Discovery: the private zone you get for free"
-        },
-        {
-          "level": 2,
-          "id": "check-yourself",
-          "text": "Check yourself"
-        }
-      ],
-      "quizzes": 3,
-      "code_blocks": 2,
-      "terraform_files": []
-    },
-    {
-      "file": "foundations.html",
-      "role": "Lesson 1",
-      "title": "Lesson 1 — VPCs, subnets, and IP addresses",
-      "bytes": 11476,
-      "headings": [
-        {
-          "level": 1,
-          "id": "vpcs-subnets-and-where-ip-addresses-come-from",
-          "text": "VPCs, subnets, and where IP addresses come from"
-        },
-        {
-          "level": 2,
-          "id": "region-availability-zone-vpc-subnet",
-          "text": "Region, Availability Zone, VPC, subnet"
-        },
-        {
-          "level": 2,
-          "id": "why-ip-addressing-is-the-foundation",
-          "text": "Why IP addressing is the foundation"
-        },
-        {
-          "level": 3,
-          "id": "reading-a-cidr-block",
-          "text": "Reading a CIDR block"
-        },
-        {
-          "level": 3,
-          "id": "try-it-the-cidr-calculator",
-          "text": "Try it: the CIDR calculator"
-        },
-        {
-          "level": 2,
-          "id": "how-a-resource-gets-an-ip-address",
-          "text": "How a resource gets an IP address"
-        },
-        {
-          "level": 3,
-          "id": "private-ip-public-ip-elastic-ip-nat-eip",
-          "text": "Private IP, public IP, Elastic IP, NAT EIP"
-        },
-        {
-          "level": 2,
-          "id": "fargate-vs-ec2-spot-for-ecs-tasks",
-          "text": "Fargate vs EC2+Spot for ECS tasks"
-        },
-        {
-          "level": 2,
-          "id": "why-overlapping-cidrs-break-connectivity",
-          "text": "Why overlapping CIDRs break connectivity"
-        },
-        {
-          "level": 2,
-          "id": "check-yourself",
-          "text": "Check yourself"
-        }
-      ],
-      "quizzes": 3,
-      "code_blocks": 0,
-      "terraform_files": []
-    },
-    {
       "file": "index.html",
       "role": "start",
       "title": "AWS Field Guide — start here",
-      "bytes": 9854,
+      "bytes": 10049,
       "headings": [
         {
           "level": 1,
@@ -440,56 +114,71 @@
       "terraform_files": []
     },
     {
-      "file": "recap.html",
-      "role": "recap",
-      "title": "Recap and self-check",
-      "bytes": 9552,
+      "file": "lessons/01-foundations.html",
+      "role": "Lesson 1",
+      "title": "Lesson 1 — VPCs, subnets, and IP addresses",
+      "bytes": 11547,
       "headings": [
         {
           "level": 1,
-          "id": "the-whole-picture-and-how-to-debug-it",
-          "text": "The whole picture, and how to debug it"
+          "id": "vpcs-subnets-and-where-ip-addresses-come-from",
+          "text": "VPCs, subnets, and where IP addresses come from"
         },
         {
           "level": 2,
-          "id": "the-mental-model-one-more-time",
-          "text": "The mental model, one more time"
+          "id": "region-availability-zone-vpc-subnet",
+          "text": "Region, Availability Zone, VPC, subnet"
         },
         {
           "level": 2,
-          "id": "the-running-example-end-to-end",
-          "text": "The running example, end to end"
+          "id": "why-ip-addressing-is-the-foundation",
+          "text": "Why IP addressing is the foundation"
+        },
+        {
+          "level": 3,
+          "id": "reading-a-cidr-block",
+          "text": "Reading a CIDR block"
+        },
+        {
+          "level": 3,
+          "id": "try-it-the-cidr-calculator",
+          "text": "Try it: the CIDR calculator"
         },
         {
           "level": 2,
-          "id": "troubleshooting-decision-tree",
-          "text": "Troubleshooting decision tree"
+          "id": "how-a-resource-gets-an-ip-address",
+          "text": "How a resource gets an IP address"
+        },
+        {
+          "level": 3,
+          "id": "private-ip-public-ip-elastic-ip-nat-eip",
+          "text": "Private IP, public IP, Elastic IP, NAT EIP"
         },
         {
           "level": 2,
-          "id": "worked-example-running-tasks-but-users-see-503",
-          "text": "Worked example: running tasks, but users see 503"
+          "id": "fargate-vs-ec2-spot-for-ecs-tasks",
+          "text": "Fargate vs EC2+Spot for ECS tasks"
         },
         {
           "level": 2,
-          "id": "final-self-check",
-          "text": "Final self-check"
+          "id": "why-overlapping-cidrs-break-connectivity",
+          "text": "Why overlapping CIDRs break connectivity"
         },
         {
           "level": 2,
-          "id": "where-to-go-next",
-          "text": "Where to go next"
+          "id": "check-yourself",
+          "text": "Check yourself"
         }
       ],
-      "quizzes": 5,
-      "code_blocks": 1,
+      "quizzes": 3,
+      "code_blocks": 0,
       "terraform_files": []
     },
     {
-      "file": "routing.html",
+      "file": "lessons/02-routing.html",
       "role": "Lesson 2",
       "title": "Lesson 2 — Routing and security",
-      "bytes": 9647,
+      "bytes": 9711,
       "headings": [
         {
           "level": 1,
@@ -547,45 +236,101 @@
       "terraform_files": []
     },
     {
-      "file": "secrets.html",
-      "role": "reference",
-      "title": "Secrets and runtime config — the layer before your code",
-      "bytes": 12895,
+      "file": "lessons/03-dns.html",
+      "role": "Lesson 3",
+      "title": "Lesson 3 — Route 53 and service discovery",
+      "bytes": 8961,
       "headings": [
         {
           "level": 1,
-          "id": "the-layer-that-runs-before-your-application",
-          "text": "The layer that runs before your application"
+          "id": "route-53-turning-names-into-addresses",
+          "text": "Route 53: turning names into addresses"
         },
         {
           "level": 2,
-          "id": "two-kinds-of-configuration",
-          "text": "Two kinds of configuration"
+          "id": "dns-in-one-sentence",
+          "text": "DNS in one sentence"
         },
         {
           "level": 2,
-          "id": "the-resolution-path",
-          "text": "The resolution path"
+          "id": "hosted-zones-public-and-private",
+          "text": "Hosted zones: public and private"
         },
         {
           "level": 2,
-          "id": "rotation-and-why-it-does-not-reach-a-running-task",
-          "text": "Rotation, and why it does not reach a running task"
+          "id": "alias-records",
+          "text": "Alias records"
         },
         {
           "level": 2,
-          "id": "kms-is-a-second-permission",
-          "text": "KMS is a second permission"
+          "id": "routing-policies-briefly",
+          "text": "Routing policies, briefly"
         },
         {
           "level": 2,
-          "id": "a-worked-example",
-          "text": "A worked example"
+          "id": "ecs-service-discovery-the-private-zone-you-get-for-free",
+          "text": "ECS Service Discovery: the private zone you get for free"
         },
         {
           "level": 2,
-          "id": "what-not-to-put-in-an-environment-variable",
-          "text": "What not to put in an environment variable"
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 3,
+      "code_blocks": 2,
+      "terraform_files": []
+    },
+    {
+      "file": "lessons/04-containers.html",
+      "role": "Lesson 4",
+      "title": "Lesson 4 — ECR, ECS, and CloudWatch",
+      "bytes": 10281,
+      "headings": [
+        {
+          "level": 1,
+          "id": "ecr-ecs-and-cloudwatch-store-it-run-it-watch-it",
+          "text": "ECR, ECS, and CloudWatch: store it, run it, watch it"
+        },
+        {
+          "level": 2,
+          "id": "the-pieces",
+          "text": "The pieces"
+        },
+        {
+          "level": 2,
+          "id": "ecr-storing-the-image",
+          "text": "ECR: storing the image"
+        },
+        {
+          "level": 3,
+          "id": "pushing-an-image",
+          "text": "Pushing an image"
+        },
+        {
+          "level": 2,
+          "id": "ecs-running-the-image",
+          "text": "ECS: running the image"
+        },
+        {
+          "level": 3,
+          "id": "compute-this-deployment-is-ec2-spot-not-fargate",
+          "text": "Compute: this deployment is EC2 + Spot, not Fargate"
+        },
+        {
+          "level": 2,
+          "id": "the-two-iam-roles",
+          "text": "The two IAM roles"
+        },
+        {
+          "level": 2,
+          "id": "cloudwatch-seeing-what-happened",
+          "text": "CloudWatch: seeing what happened"
+        },
+        {
+          "level": 2,
+          "id": "startup-sequence-end-to-end",
+          "text": "Startup sequence, end to end"
         },
         {
           "level": 2,
@@ -598,46 +343,10 @@
       "terraform_files": []
     },
     {
-      "file": "simulator.html",
-      "role": "Lesson 6",
-      "title": "Packet simulator — break it and find out where",
-      "bytes": 6805,
-      "headings": [
-        {
-          "level": 1,
-          "id": "packet-simulator-break-something-watch-where-it-stops",
-          "text": "Packet simulator: break something, watch where it stops"
-        },
-        {
-          "level": 3,
-          "id": "the-path",
-          "text": "The path"
-        },
-        {
-          "level": 3,
-          "id": "the-controls",
-          "text": "Controls"
-        },
-        {
-          "level": 3,
-          "id": "result",
-          "text": "Result"
-        },
-        {
-          "level": 2,
-          "id": "the-layer-order-to-check",
-          "text": "The layer order to check"
-        }
-      ],
-      "quizzes": 0,
-      "code_blocks": 0,
-      "terraform_files": []
-    },
-    {
-      "file": "terraform.html",
+      "file": "lessons/05-terraform.html",
       "role": "Lesson 5",
       "title": "Lesson 5 — Terraform, annotated",
-      "bytes": 19704,
+      "bytes": 19770,
       "headings": [
         {
           "level": 1,
@@ -710,10 +419,301 @@
       ]
     },
     {
-      "file": "variables.html",
+      "file": "lessons/06-simulator.html",
+      "role": "Lesson 6",
+      "title": "Packet simulator — break it and find out where",
+      "bytes": 6874,
+      "headings": [
+        {
+          "level": 1,
+          "id": "packet-simulator-break-something-watch-where-it-stops",
+          "text": "Packet simulator: break something, watch where it stops"
+        },
+        {
+          "level": 3,
+          "id": "the-path",
+          "text": "The path"
+        },
+        {
+          "level": 3,
+          "id": "the-controls",
+          "text": "Controls"
+        },
+        {
+          "level": 3,
+          "id": "result",
+          "text": "Result"
+        },
+        {
+          "level": 2,
+          "id": "the-layer-order-to-check",
+          "text": "The layer order to check"
+        }
+      ],
+      "quizzes": 0,
+      "code_blocks": 0,
+      "terraform_files": []
+    },
+    {
+      "file": "lessons/07-recap.html",
+      "role": "recap",
+      "title": "Recap and self-check",
+      "bytes": 9643,
+      "headings": [
+        {
+          "level": 1,
+          "id": "the-whole-picture-and-how-to-debug-it",
+          "text": "The whole picture, and how to debug it"
+        },
+        {
+          "level": 2,
+          "id": "the-mental-model-one-more-time",
+          "text": "The mental model, one more time"
+        },
+        {
+          "level": 2,
+          "id": "the-running-example-end-to-end",
+          "text": "The running example, end to end"
+        },
+        {
+          "level": 2,
+          "id": "troubleshooting-decision-tree",
+          "text": "Troubleshooting decision tree"
+        },
+        {
+          "level": 2,
+          "id": "worked-example-running-tasks-but-users-see-503",
+          "text": "Worked example: running tasks, but users see 503"
+        },
+        {
+          "level": 2,
+          "id": "final-self-check",
+          "text": "Final self-check"
+        },
+        {
+          "level": 2,
+          "id": "where-to-go-next",
+          "text": "Where to go next"
+        }
+      ],
+      "quizzes": 5,
+      "code_blocks": 1,
+      "terraform_files": []
+    },
+    {
+      "file": "reference/data.html",
+      "role": "reference",
+      "title": "The data tier — RDS, EFS, brokers, cache",
+      "bytes": 13110,
+      "headings": [
+        {
+          "level": 1,
+          "id": "the-services-your-task-talks-to",
+          "text": "The services your task talks to"
+        },
+        {
+          "level": 2,
+          "id": "what-is-actually-in-the-path",
+          "text": "What is actually in the path"
+        },
+        {
+          "level": 2,
+          "id": "the-path-inside-one-vpc",
+          "text": "The path inside one VPC"
+        },
+        {
+          "level": 2,
+          "id": "rds",
+          "text": "RDS: a subnet group, not a subnet"
+        },
+        {
+          "level": 2,
+          "id": "efs",
+          "text": "EFS: one mount target per AZ, and a protocol that waits forever"
+        },
+        {
+          "level": 2,
+          "id": "brokers-and-cache",
+          "text": "Brokers and cache: connection state is the thing"
+        },
+        {
+          "level": 2,
+          "id": "same-vpc-versus-someone-elses-vpc",
+          "text": "Same VPC versus someone else's VPC"
+        },
+        {
+          "level": 2,
+          "id": "reading-it-out-loud",
+          "text": "Reading it out loud"
+        },
+        {
+          "level": 2,
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 3,
+      "code_blocks": 1,
+      "terraform_files": []
+    },
+    {
+      "file": "reference/deploy.html",
+      "role": "reference",
+      "title": "Deploy safety — rolling, scaling, and the loop that never ends",
+      "bytes": 15117,
+      "headings": [
+        {
+          "level": 1,
+          "id": "what-a-deploy-actually-does",
+          "text": "What a deploy actually does"
+        },
+        {
+          "level": 2,
+          "id": "the-lifecycle-of-one-task",
+          "text": "The lifecycle of one task"
+        },
+        {
+          "level": 2,
+          "id": "the-rolling-deploy-in-five-steps",
+          "text": "The rolling deploy, in five steps"
+        },
+        {
+          "level": 2,
+          "id": "the-two-percentages",
+          "text": "The two percentages"
+        },
+        {
+          "level": 2,
+          "id": "the-circuit-breaker",
+          "text": "The circuit breaker"
+        },
+        {
+          "level": 2,
+          "id": "two-controllers-that-must-agree",
+          "text": "Two controllers that must agree"
+        },
+        {
+          "level": 2,
+          "id": "spot-interruption-is-a-scheduled-event",
+          "text": "Spot interruption is a scheduled event"
+        },
+        {
+          "level": 2,
+          "id": "reading-a-deploy-in-flight",
+          "text": "Reading a deploy in flight"
+        },
+        {
+          "level": 2,
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 3,
+      "code_blocks": 2,
+      "terraform_files": []
+    },
+    {
+      "file": "reference/diagnostics.html",
+      "role": "reference",
+      "title": "Error diagnostics — read the failure, not the symptom",
+      "bytes": 36210,
+      "headings": [
+        {
+          "level": 1,
+          "id": "read-the-failure-not-the-symptom",
+          "text": "Read the failure, not the symptom"
+        },
+        {
+          "level": 2,
+          "id": "the-four-owners-of-an-error",
+          "text": "The four owners of an error"
+        },
+        {
+          "level": 2,
+          "id": "where-to-look-first",
+          "text": "Where to look first"
+        },
+        {
+          "level": 2,
+          "id": "instrument-the-path-in-four-steps",
+          "text": "Instrument the path in four steps"
+        },
+        {
+          "level": 2,
+          "id": "an-os-and-networking-to-aws-translation",
+          "text": "An OS-and-networking to AWS translation"
+        },
+        {
+          "level": 2,
+          "id": "the-errors-verbatim",
+          "text": "The errors, verbatim"
+        },
+        {
+          "level": 2,
+          "id": "the-numbers-to-memorise",
+          "text": "The numbers to memorise"
+        }
+      ],
+      "quizzes": 0,
+      "code_blocks": 0,
+      "terraform_files": []
+    },
+    {
+      "file": "reference/secrets.html",
+      "role": "reference",
+      "title": "Secrets and runtime config — the layer before your code",
+      "bytes": 12966,
+      "headings": [
+        {
+          "level": 1,
+          "id": "the-layer-that-runs-before-your-application",
+          "text": "The layer that runs before your application"
+        },
+        {
+          "level": 2,
+          "id": "two-kinds-of-configuration",
+          "text": "Two kinds of configuration"
+        },
+        {
+          "level": 2,
+          "id": "the-resolution-path",
+          "text": "The resolution path"
+        },
+        {
+          "level": 2,
+          "id": "rotation-and-why-it-does-not-reach-a-running-task",
+          "text": "Rotation, and why it does not reach a running task"
+        },
+        {
+          "level": 2,
+          "id": "kms-is-a-second-permission",
+          "text": "KMS is a second permission"
+        },
+        {
+          "level": 2,
+          "id": "a-worked-example",
+          "text": "A worked example"
+        },
+        {
+          "level": 2,
+          "id": "what-not-to-put-in-an-environment-variable",
+          "text": "What not to put in an environment variable"
+        },
+        {
+          "level": 2,
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 3,
+      "code_blocks": 3,
+      "terraform_files": []
+    },
+    {
+      "file": "reference/variables.html",
       "role": "reference",
       "title": "envrc → resources — what each variable actually does",
-      "bytes": 13054,
+      "bytes": 13141,
       "headings": [
         {
           "level": 1,
@@ -766,6 +766,6 @@
     "headings": 121,
     "quizzes": 32,
     "code_blocks": 24,
-    "html_bytes": 176228
+    "html_bytes": 177380
   }
 }

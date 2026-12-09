@@ -55,8 +55,23 @@ def sections(page_html):
         yield label, hid, page_html[end:stop]
 
 
+SKIP_DIRS = {".git", ".github", "tools", "_site", "node_modules"}
+
+
+def html_pages():
+    """Every page, as a repository-relative POSIX path (lessons/01-foundations.html)."""
+    found = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
+        for name in sorted(filenames):
+            if name.endswith(".html"):
+                rel = os.path.relpath(os.path.join(dirpath, name), ROOT)
+                found.append(rel.replace(os.sep, "/"))
+    return sorted(found)
+
+
 def main():
-    pages = sorted(f for f in os.listdir(ROOT) if f.endswith(".html"))
+    pages = html_pages()
     records = []
     for page in pages:
         with open(os.path.join(ROOT, page), encoding="utf-8") as fh:
@@ -87,18 +102,18 @@ def main():
 
 ROLES = {
     "index.html": "start",
-    "foundations.html": "Lesson 1",
-    "routing.html": "Lesson 2",
-    "dns.html": "Lesson 3",
-    "containers.html": "Lesson 4",
-    "terraform.html": "Lesson 5",
-    "simulator.html": "Lesson 6",
-    "recap.html": "recap",
-    "diagnostics.html": "reference",
-    "secrets.html": "reference",
-    "deploy.html": "reference",
-    "data.html": "reference",
-    "variables.html": "reference",
+    "lessons/01-foundations.html": "Lesson 1",
+    "lessons/02-routing.html": "Lesson 2",
+    "lessons/03-dns.html": "Lesson 3",
+    "lessons/04-containers.html": "Lesson 4",
+    "lessons/05-terraform.html": "Lesson 5",
+    "lessons/06-simulator.html": "Lesson 6",
+    "lessons/07-recap.html": "recap",
+    "reference/diagnostics.html": "reference",
+    "reference/secrets.html": "reference",
+    "reference/deploy.html": "reference",
+    "reference/data.html": "reference",
+    "reference/variables.html": "reference",
 }
 
 QUIZ = re.compile(r'<div class="card quiz" data-answer="(\d+)"(.*?)</div>', re.S)

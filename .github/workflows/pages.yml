@@ -62,7 +62,7 @@ jobs:
       - name: Assemble the site
         run: |
           mkdir -p _site
-          cp -R ./*.html assets index.json _site/
+          cp -R index.html lessons reference assets index.json _site/
           touch _site/.nojekyll
 
       - uses: actions/configure-pages@v5

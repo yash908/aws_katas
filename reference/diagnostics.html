@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Error diagnostics — read the failure, not the symptom</title>
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="../assets/style.css">
 </head>
-<body>
+<body data-page="reference/diagnostics.html" data-root="../">
 <header class="site"><nav class="nav" id="site-nav"></nav></header>
 
 <main>
@@ -233,7 +233,7 @@
         <code>GET /v2/…</code> with a bearer token. Every failure mode above is one of those four
         steps. There is no magic in it.</p>
       </div>
-      <p class="small muted">Explained in <a href="containers.html#the-two-iam-roles">Lesson 4 · the two IAM roles</a> and <a href="terraform.html#5-ecr-one-repository-per-service">Lesson 5 §5</a>.</p>
+      <p class="small muted">Explained in <a href="../lessons/04-containers.html#the-two-iam-roles">Lesson 4 · the two IAM roles</a> and <a href="../lessons/05-terraform.html#5-ecr-one-repository-per-service">Lesson 5 §5</a>.</p>
     </div>
   </article>
 
@@ -289,7 +289,7 @@
         never runs your program either. "It never started" and "it started and died" are different
         failures and want different tools.</p>
       </div>
-      <p class="small muted">Explained in <a href="foundations.html#fargate-vs-ec2-spot-for-ecs-tasks">Lesson 1 · Fargate vs EC2+Spot</a>.</p>
+      <p class="small muted">Explained in <a href="../lessons/01-foundations.html#fargate-vs-ec2-spot-for-ecs-tasks">Lesson 1 · Fargate vs EC2+Spot</a>.</p>
     </div>
   </article>
 
@@ -368,7 +368,7 @@
         the proxy is fine, therefore look one hop further. Reading <em>who</em> answered is the whole
         technique.</p>
       </div>
-      <p class="small muted">Walked through in <a href="recap.html#worked-example-running-tasks-but-users-see-503">Recap · running tasks, users see 503</a>.</p>
+      <p class="small muted">Walked through in <a href="../lessons/07-recap.html#worked-example-running-tasks-but-users-see-503">Recap · running tasks, users see 503</a>.</p>
     </div>
   </article>
 
@@ -449,7 +449,7 @@
         retransmits climbing on a one-way path. A firewall <code>DROP</code> is indistinguishable from
         a dead host until you count packets on both ends.</p>
       </div>
-      <p class="small muted">Rules and routes in <a href="routing.html#putting-it-together-reachability-needs-all-three">Lesson 2 · reachability needs all three</a>.</p>
+      <p class="small muted">Rules and routes in <a href="../lessons/02-routing.html#putting-it-together-reachability-needs-all-three">Lesson 2 · reachability needs all three</a>.</p>
     </div>
   </article>
 
@@ -476,7 +476,7 @@
         AWS did not invent DNS; it put a resolver at a fixed address inside every VPC and made the
         private zone visible only where you associate it.</p>
       </div>
-      <p class="small muted">Resolver chain in <a href="dns.html#hosted-zones-public-and-private">Lesson 3 · hosted zones</a>.</p>
+      <p class="small muted">Resolver chain in <a href="../lessons/03-dns.html#hosted-zones-public-and-private">Lesson 3 · hosted zones</a>.</p>
     </div>
   </article>
 
@@ -498,7 +498,7 @@
         <li>Credential caching: the SDK caches the role's credentials, so a policy change can take minutes to take effect — do not "fix" it twice.</li>
         <li>Explicit <code>Deny</code> in a permissions boundary or SCP outranks any allow.</li>
       </ol>
-      <p class="small muted">Explained in <a href="containers.html#the-two-iam-roles">Lesson 4 · the two IAM roles</a>.</p>
+      <p class="small muted">Explained in <a href="../lessons/04-containers.html#the-two-iam-roles">Lesson 4 · the two IAM roles</a>.</p>
     </div>
   </article>
 
@@ -511,7 +511,7 @@
       <p class="why">
         ECS Exec is on (<code>enable_execute_command = true</code>) but the shell cannot open. The flag
         only exposes a channel; the permission and the network path are separate. See the callout in
-        <a href="terraform.html#7-the-ecs-service-placement-networking-rolling-deploys">Lesson 5 §7</a>.
+        <a href="../lessons/05-terraform.html#7-the-ecs-service-placement-networking-rolling-deploys">Lesson 5 §7</a>.
       </p>
       <ol>
         <li>Task role needs the four <code>ssmmessages</code> channel actions (<code>CreateControlChannel</code>, <code>CreateDataChannel</code>, <code>OpenControlChannel</code>, <code>OpenDataChannel</code>). <code>ssm:StartSession</code> belongs to whoever runs <code>execute-command</code>, not the task.</li>
@@ -567,12 +567,12 @@
   </div>
 
   <div class="pager">
-    <a href="terraform.html"><small>Back</small>← Lesson 5: Terraform</a>
-    <a class="next" href="recap.html"><small>Next</small>Recap →</a>
+    <a href="../lessons/05-terraform.html"><small>Back</small>← Lesson 5: Terraform</a>
+    <a class="next" href="../lessons/07-recap.html"><small>Next</small>Recap →</a>
   </div>
 </main>
 
 <footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
-<script src="assets/nav.js"></script>
+<script src="../assets/nav.js"></script>
 </body>
 </html>

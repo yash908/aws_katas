@@ -38,7 +38,7 @@ There is no build, no package manager, no test runner, no framework.
 |---|---|---|
 | Nav | `assets/nav.js` → `PAGES` | A new page must be added here or it is unreachable. Labels are short (Start, Foundations, Routing, Route 53, ECS & ECR, Terraform, Simulator, Recap). |
 | Quiz | any `.quiz[data-answer="<index>"]` with `.opts > button` children and a `.explain` | `data-answer` is a **0-based** index into the buttons. `nav.js` latches `data-done="1"` on first click — one attempt per card. |
-| Calculator | `assets/cidr.js` | Expects the input/output element IDs used by `foundations.html`. |
+| Calculator | `assets/cidr.js` | Expects the input/output element IDs used by `lessons/01-foundations.html`. |
 | Simulator | `assets/sim.js` | `CONTROLS` order is the trace order; the first disabled control wins. Add a preset for every new failure mode you teach. |
 | Headings | every page | Every `h1`–`h3` carries a slug `id` so sections are linkable. Keep them stable; other pages and `index.json` point at them. |
 | Footer | every page | `Values genericized; not affiliated with Amazon Web Services.` |
@@ -49,26 +49,37 @@ There is no build, no package manager, no test runner, no framework.
 
 | File | Role | Terraform it quotes |
 |---|---|---|
-| `index.html` | start page: four jobs, running example, lesson tiles | — |
-| `foundations.html` | Lesson 1 — region/AZ/VPC/subnet, CIDR calculator, reserved IPs, Fargate vs EC2+Spot | — |
-| `routing.html` | Lesson 2 — route tables, IGW/NAT, peering vs TGW, SG vs NACL | — |
-| `dns.html` | Lesson 3 — public/private zones, aliases, policies, ECS Service Discovery | — (quotes `envrc.uat` namespace var) |
-| `containers.html` | Lesson 4 — ECR, ECS, capacity providers, two IAM roles, CloudWatch | `ecr.tf`, `ecs_task_definition.tf` |
-| `terraform.html` | Lesson 5 — annotated `deployment/ecs/*.tf`, 9 sections | `backend.tf`, `variables.tf`, `envrc.uat`, `vpc.tf`, `sg.tf`, `ecr.tf`, `ecs_cluster.tf`, `ecs_service.tf`, `ecs_task_definition.tf`, `alb.tf` |
-| `simulator.html` | Lesson 6 — 12-control packet-path simulator | — |
-| `recap.html` | mental model, decision tree, 5-question final | — |
-| `diagnostics.html` | reference — 13 error strings → layer → ordered checks, decision ladder, OS↔AWS table | — |
-| `secrets.html` | reference — `environment` vs `secrets`, resolution path, rotation, KMS | task-def `secrets` shape |
-| `deploy.html` | reference — task lifecycle, the two percentages, circuit breaker, the two autoscalers | `deployment_configuration` |
-| `data.html` | reference — RDS subnet groups, EFS mount targets, brokers, cache | `sg.tf` data-tier groups |
-| `variables.html` | reference — `TF_VAR_*` → resource, list-order contract, booleans as strings | `envrc.uat`, `variables.tf` |
+| `index.html` | start page: four jobs, running example, lesson + reference tiles | — |
+| `lessons/01-foundations.html` | Lesson 1 — region/AZ/VPC/subnet, CIDR calculator, reserved IPs, Fargate vs EC2+Spot | — |
+| `lessons/02-routing.html` | Lesson 2 — route tables, IGW/NAT, peering vs TGW, SG vs NACL | — |
+| `lessons/03-dns.html` | Lesson 3 — public/private zones, aliases, policies, ECS Service Discovery | — (quotes `envrc.uat` namespace var) |
+| `lessons/04-containers.html` | Lesson 4 — ECR, ECS, capacity providers, two IAM roles, CloudWatch | `ecr.tf`, `ecs_task_definition.tf` |
+| `lessons/05-terraform.html` | Lesson 5 — annotated `deployment/ecs/*.tf`, 9 sections | `backend.tf`, `variables.tf`, `envrc.uat`, `vpc.tf`, `sg.tf`, `ecr.tf`, `ecs_cluster.tf`, `ecs_service.tf`, `ecs_task_definition.tf`, `alb.tf` |
+| `lessons/06-simulator.html` | Lesson 6 — 12-control packet-path simulator | — |
+| `lessons/07-recap.html` | mental model, decision tree, 5-question final | — |
+| `reference/diagnostics.html` | reference — 13 error strings → layer → ordered checks, decision ladder, OS↔AWS table | — |
+| `reference/secrets.html` | reference — `environment` vs `secrets`, resolution path, rotation, KMS | task-def `secrets` shape |
+| `reference/deploy.html` | reference — task lifecycle, the two percentages, circuit breaker, the two autoscalers | `deployment_configuration` |
+| `reference/data.html` | reference — RDS subnet groups, EFS mount targets, brokers, cache | `sg.tf` data-tier groups |
+| `reference/variables.html` | reference — `TF_VAR_*` → resource, list-order contract, booleans as strings | `envrc.uat`, `variables.tf` |
+
+### Layout contract
+
+Only `index.html` lives at the repository root (GitHub Pages needs it there). Everything else is one
+level down, in `lessons/` or `reference/`.
+
+- Every `<body>` carries `data-page="<root-relative path>"` and `data-root=""` or `data-root="../"`.
+- Hrefs in `assets/nav.js` `PAGES` / `MORE` are **always root-relative** (`lessons/02-routing.html`),
+  never bare filenames; the script prefixes `ROOT` at render time.
+- The search corpus stores root-relative `p` values too, and the panel prefixes `ROOT` before linking.
+- A new page in a deeper directory would need `data-root="../../"` and nothing else in the JS.
 
 ## Verification before you commit
 
 ```bash
 for f in assets/*.js; do node --check "$f"; done           # JS parses
 python3 tools/build_search_index.py                        # regenerate corpus + index.json
-python3 tools/check.py                                     # links, ids, quiz indices, nav coverage
+python3 tools/check.py                                     # links (recursive), ids, quizzes, nav, generated files
 ```
 
 `tools/check.py` exits non-zero on a broken relative `href`/`src`, a duplicate heading `id`, a
@@ -80,33 +91,33 @@ links.
 
 | Term | Page |
 |---|---|
-| Alias record | `dns.html#alias-records` |
-| Availability Zone | `foundations.html#region-availability-zone-vpc-subnet` |
-| Capacity provider (EC2 + Spot, Fargate) | `containers.html#compute-this-deployment-is-ec2-spot-not-fargate`, `terraform.html#6-the-ecs-cluster-and-capacity-providers` |
-| CIDR / prefix / usable hosts | `foundations.html#reading-a-cidr-block`, `assets/cidr.js` |
-| Cloud Map / Service Discovery | `dns.html#ecs-service-discovery-the-private-zone-you-get-for-free` |
-| CloudWatch logs, metrics, alarms | `containers.html#cloudwatch-seeing-what-happened`, `terraform.html#9-cloudwatch-alarms-and-notifications` |
-| ECR images, tag mutability | `containers.html#ecr-storing-the-image`, `terraform.html#5-ecr-one-repository-per-service` |
-| ECS clusters, services, task definitions | `containers.html#ecs-running-the-image`, `terraform.html#6-the-ecs-cluster-and-capacity-providers` |
-| ECS Exec | `terraform.html#7-the-ecs-service-placement-networking-rolling-deploys` |
-| Elastic IP / NAT EIP | `foundations.html#private-ip-public-ip-elastic-ip-nat-eip` |
-| IAM execution role vs task role | `containers.html#the-two-iam-roles` |
-| Internet gateway vs NAT gateway | `routing.html#internet-gateway-vs-nat-gateway` |
-| Network ACL | `routing.html#security-groups-vs-network-acls` |
-| Private vs public subnet | `foundations.html#region-availability-zone-vpc-subnet` |
-| Reserved addresses | `foundations.html#why-ip-addressing-is-the-foundation` |
-| Route table / longest prefix | `routing.html#route-tables` |
-| Route 53 hosted zones, routing policies | `dns.html` |
-| Security group | `routing.html#security-groups-vs-network-acls`, `terraform.html#4-security-groups-the-firewall-rules` |
-| Terraform backend / state | `terraform.html#1-provider-and-backend-where-the-state-lives` |
-| Transit Gateway vs peering | `routing.html#vpc-peering-vs-transit-gateway` |
-| VPC peering (overlap, transitivity) | `foundations.html#why-overlapping-cidrs-break-connectivity`, `terraform.html#3-vpc-peering-is-present-but-switched-off` |
-| 503 / target health | `containers.html#ecs-running-the-image`, `simulator.html`, `recap.html#worked-example-running-tasks-but-users-see-503` |
-| Error strings verbatim | `diagnostics.html#the-errors-verbatim` |
-| `environment` vs `secrets`, rotation | `secrets.html#two-kinds-of-configuration`, `secrets.html#rotation-and-why-it-does-not-reach-a-running-task` |
-| Circuit breaker, deploy percentages | `deploy.html#the-two-percentages`, `deploy.html#the-circuit-breaker` |
-| RDS subnet group, EFS mount target, NFS | `data.html#rds`, `data.html#efs` |
-| List order as a contract | `variables.html#order-is-a-contract` |
+| Alias record | `lessons/03-dns.html#alias-records` |
+| Availability Zone | `lessons/01-foundations.html#region-availability-zone-vpc-subnet` |
+| Capacity provider (EC2 + Spot, Fargate) | `lessons/04-containers.html#compute-this-deployment-is-ec2-spot-not-fargate`, `lessons/05-terraform.html#6-the-ecs-cluster-and-capacity-providers` |
+| CIDR / prefix / usable hosts | `lessons/01-foundations.html#reading-a-cidr-block`, `assets/cidr.js` |
+| Cloud Map / Service Discovery | `lessons/03-dns.html#ecs-service-discovery-the-private-zone-you-get-for-free` |
+| CloudWatch logs, metrics, alarms | `lessons/04-containers.html#cloudwatch-seeing-what-happened`, `lessons/05-terraform.html#9-cloudwatch-alarms-and-notifications` |
+| ECR images, tag mutability | `lessons/04-containers.html#ecr-storing-the-image`, `lessons/05-terraform.html#5-ecr-one-repository-per-service` |
+| ECS clusters, services, task definitions | `lessons/04-containers.html#ecs-running-the-image`, `lessons/05-terraform.html#6-the-ecs-cluster-and-capacity-providers` |
+| ECS Exec | `lessons/05-terraform.html#7-the-ecs-service-placement-networking-rolling-deploys` |
+| Elastic IP / NAT EIP | `lessons/01-foundations.html#private-ip-public-ip-elastic-ip-nat-eip` |
+| IAM execution role vs task role | `lessons/04-containers.html#the-two-iam-roles` |
+| Internet gateway vs NAT gateway | `lessons/02-routing.html#internet-gateway-vs-nat-gateway` |
+| Network ACL | `lessons/02-routing.html#security-groups-vs-network-acls` |
+| Private vs public subnet | `lessons/01-foundations.html#region-availability-zone-vpc-subnet` |
+| Reserved addresses | `lessons/01-foundations.html#why-ip-addressing-is-the-foundation` |
+| Route table / longest prefix | `lessons/02-routing.html#route-tables` |
+| Route 53 hosted zones, routing policies | `lessons/03-dns.html` |
+| Security group | `lessons/02-routing.html#security-groups-vs-network-acls`, `lessons/05-terraform.html#4-security-groups-the-firewall-rules` |
+| Terraform backend / state | `lessons/05-terraform.html#1-provider-and-backend-where-the-state-lives` |
+| Transit Gateway vs peering | `lessons/02-routing.html#vpc-peering-vs-transit-gateway` |
+| VPC peering (overlap, transitivity) | `lessons/01-foundations.html#why-overlapping-cidrs-break-connectivity`, `lessons/05-terraform.html#3-vpc-peering-is-present-but-switched-off` |
+| 503 / target health | `lessons/04-containers.html#ecs-running-the-image`, `lessons/06-simulator.html`, `lessons/07-recap.html#worked-example-running-tasks-but-users-see-503` |
+| Error strings verbatim | `reference/diagnostics.html#the-errors-verbatim` |
+| `environment` vs `secrets`, rotation | `reference/secrets.html#two-kinds-of-configuration`, `reference/secrets.html#rotation-and-why-it-does-not-reach-a-running-task` |
+| Circuit breaker, deploy percentages | `reference/deploy.html#the-two-percentages`, `reference/deploy.html#the-circuit-breaker` |
+| RDS subnet group, EFS mount target, NFS | `reference/data.html#rds`, `reference/data.html#efs` |
+| List order as a contract | `reference/variables.html#order-is-a-contract` |
 
 ## Known gaps (deliberate, tracked)
 

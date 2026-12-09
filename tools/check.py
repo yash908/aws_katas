@@ -29,8 +29,25 @@ BUTTON = re.compile(r"<button\b", re.I)
 HEADING = re.compile(r"<h([1-4])([^>]*)>(.*?)</h\1>", re.S)
 
 
+SKIP_DIRS = {".git", ".github", "tools", "_site", "node_modules"}
+
+
 def pages():
-    return sorted(f for f in os.listdir(ROOT) if f.endswith(".html"))
+    """Every page as a repository-relative POSIX path."""
+    found = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
+        for name in sorted(filenames):
+            if name.endswith(".html"):
+                found.append(
+                    os.path.relpath(os.path.join(dirpath, name), ROOT).replace(os.sep, "/")
+                )
+    return sorted(found)
+
+
+def resolve(page, target):
+    """Repo-relative path for a link, resolved against the page's own directory."""
+    return os.path.normpath(os.path.join(os.path.dirname(page), target)).replace(os.sep, "/")
 
 
 def read(name):
@@ -129,12 +146,12 @@ def main(quiet=False):
                 if anchor and anchor not in ids_by_page[page]:
                     problems.append(f"{page}: anchor #{anchor} has no target on this page")
                 continue
-            path = os.path.join(ROOT, target)
-            if not os.path.exists(path):
+            resolved = resolve(page, target)
+            if not os.path.exists(os.path.join(ROOT, resolved)):
                 problems.append(f"{page}: broken reference {ref}")
                 continue
-            if anchor and target.endswith(".html"):
-                if anchor not in ids_by_page.get(target, set()):
+            if anchor and resolved.endswith(".html"):
+                if anchor not in ids_by_page.get(resolved, set()):
                     problems.append(f"{page}: {ref} points at a missing id")
 
         # quiz answer range

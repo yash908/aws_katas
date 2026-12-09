@@ -2,51 +2,53 @@
    No external requests: the search corpus is a plain JS file, so this works
    from file:// as well as from a server. */
 (function () {
+  /* Every href below is relative to the repository root. A page tells us where
+     it sits with data-root ("" at the root, "../" one level down) and data-page
+     (its own root-relative path), so links resolve from any depth and the active
+     nav item is an exact match rather than a basename guess. */
+  var BODY = document.body;
+  var ROOT = (BODY && BODY.getAttribute("data-root")) || "";
+  var HERE = (BODY && BODY.getAttribute("data-page")) || "index.html";
+
   var PAGES = [
     { href: "index.html", label: "Start" },
-    { href: "foundations.html", label: "Foundations" },
-    { href: "routing.html", label: "Routing" },
-    { href: "dns.html", label: "Route 53" },
-    { href: "containers.html", label: "ECS & ECR" },
-    { href: "terraform.html", label: "Terraform" },
-    { href: "simulator.html", label: "Simulator" },
-    { href: "recap.html", label: "Recap" }
+    { href: "lessons/01-foundations.html", label: "Foundations" },
+    { href: "lessons/02-routing.html", label: "Routing" },
+    { href: "lessons/03-dns.html", label: "Route 53" },
+    { href: "lessons/04-containers.html", label: "ECS & ECR" },
+    { href: "lessons/05-terraform.html", label: "Terraform" },
+    { href: "lessons/06-simulator.html", label: "Simulator" },
+    { href: "lessons/07-recap.html", label: "Recap" }
   ];
 
   /* Reference material: everything that is looked up, not read in order. */
   var MORE = [
-    { href: "diagnostics.html", label: "Error diagnostics" },
-    { href: "secrets.html", label: "Secrets & runtime config" },
-    { href: "deploy.html", label: "Deploy safety" },
-    { href: "data.html", label: "Data tier" },
-    { href: "variables.html", label: "envrc → resources" }
+    { href: "reference/diagnostics.html", label: "Error diagnostics" },
+    { href: "reference/secrets.html", label: "Secrets & runtime config" },
+    { href: "reference/deploy.html", label: "Deploy safety" },
+    { href: "reference/data.html", label: "Data tier" },
+    { href: "reference/variables.html", label: "envrc → resources" }
   ];
 
   var STORE_KEY = "afg.v2.";
 
-  function currentPage() {
-    var p = window.location.pathname.split("/").pop();
-    return p && p.length ? p : "index.html";
-  }
-
   function buildNav() {
     var host = document.getElementById("site-nav");
     if (!host) return;
-    var here = currentPage();
-    var html = '<a class="brand" href="index.html">AWS <span>Field Guide</span></a>';
+    var html = '<a class="brand" href="' + ROOT + 'index.html">AWS <span>Field Guide</span></a>';
     var i, p, cls;
 
     for (i = 0; i < PAGES.length; i++) {
       p = PAGES[i];
-      cls = p.href === here ? "link active" : "link";
-      html += '<a class="' + cls + '" href="' + p.href + '">' + p.label + "</a>";
+      cls = p.href === HERE ? "link active" : "link";
+      html += '<a class="' + cls + '" href="' + ROOT + p.href + '">' + p.label + "</a>";
     }
 
     var more = "";
     for (i = 0; i < MORE.length; i++) {
       p = MORE[i];
-      cls = p.href === here ? ' style="color:var(--ink);background:var(--panel-2)"' : "";
-      more += '<a href="' + p.href + '"' + cls + ">" + p.label + "</a>";
+      cls = p.href === HERE ? ' style="color:var(--ink);background:var(--panel-2)"' : "";
+      more += '<a href="' + ROOT + p.href + '"' + cls + ">" + p.label + "</a>";
     }
     html += '<details class="nav-more"><summary>Reference ▾</summary>' +
             '<div class="menu">' + more + "</div></details>";
@@ -93,14 +95,14 @@
 
   function store() {
     try {
-      return JSON.parse(localStorage.getItem(STORE_KEY + currentPage()) || "{}");
+      return JSON.parse(localStorage.getItem(STORE_KEY + HERE) || "{}");
     } catch (e) {
       return {};
     }
   }
 
   function save(obj) {
-    try { localStorage.setItem(STORE_KEY + currentPage(), JSON.stringify(obj)); } catch (e) {}
+    try { localStorage.setItem(STORE_KEY + HERE, JSON.stringify(obj)); } catch (e) {}
   }
 
   function wireQuizzes() {
@@ -176,7 +178,7 @@
     });
 
     bar.querySelector(".reset").addEventListener("click", function () {
-      try { localStorage.removeItem(STORE_KEY + currentPage()); } catch (e) {}
+      try { localStorage.removeItem(STORE_KEY + HERE); } catch (e) {}
       location.reload();
     });
 
@@ -204,7 +206,7 @@
 
     loading = true;
     var s = document.createElement("script");
-    s.src = "assets/search-data.js";
+    s.src = ROOT + "assets/search-data.js";
     s.onload = function () {
       corpus = window.AFG_SEARCH || null;
       loading = false;
@@ -309,7 +311,7 @@
     var html = "";
     for (var i = 0; i < hits.length; i++) {
       var h = hits[i];
-      html += '<a href="' + esc(h.p) + "#" + esc(h.id) + '"' + (i === 0 ? ' class="sel"' : "") + ">" +
+      html += '<a href="' + esc(ROOT + h.p) + "#" + esc(h.id) + '"' + (i === 0 ? ' class="sel"' : "") + ">" +
               '<span class="where">' + esc(h.title) + "</span>" +
               esc(h.h) + '<span class="snip">' + esc(h.s) + "</span></a>";
     }

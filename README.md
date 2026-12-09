@@ -33,53 +33,69 @@ it, and turning Pages on **publishes the content publicly** regardless of the re
 | # | Page | What it covers |
 |---|---|---|
 | — | [`index.html`](index.html) | The four jobs, the running example, lesson index |
-| 1 | [`foundations.html`](foundations.html) | Region/AZ/VPC/subnet, CIDR maths, reserved IPs, Fargate vs EC2+Spot |
-| 2 | [`routing.html`](routing.html) | Route tables, IGW vs NAT, peering vs Transit Gateway, SGs vs NACLs |
-| 3 | [`dns.html`](dns.html) | Public/private zones, alias records, routing policies, Cloud Map |
-| 4 | [`containers.html`](containers.html) | ECR, ECS, capacity providers, the two IAM roles, CloudWatch |
-| 5 | [`terraform.html`](terraform.html) | `deployment/ecs/*.tf` read line by line, values genericised |
-| 6 | [`simulator.html`](simulator.html) | Break a layer, watch where the packet stops |
-| — | [`recap.html`](recap.html) | Mental model, decision tree, five quiz questions |
+| 1 | [`01-foundations`](lessons/01-foundations.html) | Region/AZ/VPC/subnet, CIDR maths, reserved IPs, Fargate vs EC2+Spot |
+| 2 | [`02-routing`](lessons/02-routing.html) | Route tables, IGW vs NAT, peering vs Transit Gateway, SGs vs NACLs |
+| 3 | [`03-dns`](lessons/03-dns.html) | Public/private zones, alias records, routing policies, Cloud Map |
+| 4 | [`04-containers`](lessons/04-containers.html) | ECR, ECS, capacity providers, the two IAM roles, CloudWatch |
+| 5 | [`05-terraform`](lessons/05-terraform.html) | `deployment/ecs/*.tf` read line by line, values genericised |
+| 6 | [`06-simulator`](lessons/06-simulator.html) | Break a layer, watch where the packet stops |
+| — | [`07-recap`](lessons/07-recap.html) | Mental model, decision tree, five quiz questions |
 
 Reference pages, for looking things up rather than reading in order:
 
 | Page | Use it when |
 |---|---|
-| [`diagnostics.html`](diagnostics.html) | something is broken — 13 real error strings mapped to the layer that owns them |
-| [`secrets.html`](secrets.html) | config, secrets, rotation, KMS, "it died before logging anything" |
-| [`deploy.html`](deploy.html) | a deploy or a scale-out will not settle |
-| [`data.html`](data.html) | RDS / EFS / broker / cache connectivity |
-| [`variables.html`](variables.html) | an `envrc` value is doing something you did not expect |
+| [`reference/diagnostics`](reference/diagnostics.html) | something is broken — 13 real error strings mapped to the layer that owns them |
+| [`reference/secrets`](reference/secrets.html) | config, secrets, rotation, KMS, "it died before logging anything" |
+| [`reference/deploy`](reference/deploy.html) | a deploy or a scale-out will not settle |
+| [`reference/data`](reference/data.html) | RDS / EFS / broker / cache connectivity |
+| [`reference/variables`](reference/variables.html) | an `envrc` value is doing something you did not expect |
 
 32 multiple-choice questions across nine pages, each with a written explanation.
 
 ## Repo layout
 
 ```
-index.html  foundations.html  routing.html  dns.html  containers.html
-terraform.html  simulator.html  recap.html
-diagnostics.html  secrets.html  deploy.html  data.html  variables.html
+index.html                 start page — the only page that must stay at the root
+lessons/
+  01-foundations.html      VPCs, subnets, CIDR, reserved IPs
+  02-routing.html          route tables, IGW/NAT, peering, SG vs NACL
+  03-dns.html              Route 53, hosted zones, Cloud Map
+  04-containers.html       ECR, ECS, capacity providers, IAM roles
+  05-terraform.html        deployment/ecs/*.tf annotated
+  06-simulator.html        packet-path simulator
+  07-recap.html            decision tree and final quiz
+reference/
+  diagnostics.html         error strings → layer → ordered checks
+  secrets.html             runtime config, rotation, KMS
+  deploy.html              percentages, circuit breaker, autoscaling
+  data.html                RDS, EFS, brokers, cache
+  variables.html           envrc → resources
 assets/
-  style.css        single stylesheet: dark theme, flowcharts, error cards, print
-  nav.js           nav, quiz engine, offline search
-  search-data.js   generated corpus (window.AFG_SEARCH) — do not edit by hand
-  cidr.js          CIDR calculator
-  sim.js           12-control packet-path simulator
+  style.css                single stylesheet: dark theme, flowcharts, error cards, print
+  nav.js                   nav, quiz engine, offline search
+  search-data.js           generated corpus (window.AFG_SEARCH) — do not edit by hand
+  cidr.js                  CIDR calculator
+  sim.js                   12-control packet-path simulator
 tools/
-  check.py                 links, heading ids, quiz answer indices, nav coverage
+  check.py                 links, heading ids, quiz indices, nav coverage, generated files
   build_search_index.py    regenerates assets/search-data.js + index.json
-AGENTS.md     orientation for coding agents working in this repo
-index.json    machine-readable map: pages, headings, quizzes, Terraform refs
+AGENTS.md                  orientation for coding agents working in this repo
+index.json                 machine-readable map: pages, headings, quizzes, Terraform refs
 ```
+
+Each page carries `data-page` (its own root-relative path) and `data-root` (`""` or `"../"`), so
+`assets/nav.js` can build correct links from any depth without knowing the directory layout.
 
 ## Editing
 
 Every page is hand-written HTML — no generator, no templates, no framework. That is deliberate:
 the site has to keep working from `file://` with no toolchain. If you add a lesson, copy the
-header/footer from a neighbour and add the page to the `PAGES` array in `assets/nav.js`.
+header/footer from a neighbour, set `data-page` and `data-root` on `<body>`, and add the page to the
+`PAGES` array in `assets/nav.js` (paths there are always root-relative).
 
 Heading `id`s exist on every `h1`–`h3`, so sections are directly linkable
-(`routing.html#the-classic-nacl-mistake`). After editing, regenerate the search corpus and run the
+(`lessons/02-routing.html#the-classic-nacl-mistake`). After editing, regenerate the search corpus and run the
 checker:
 
 ```bash
