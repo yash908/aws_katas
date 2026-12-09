@@ -449,7 +449,13 @@ kbd {
 
 /* ---- diagrams ----------------------------------------------------------- */
 
-svg.topology { width: 100%; height: auto; display: block; }
+svg.topology {
+  width: 100%; height: auto; display: block; padding: 16px;
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 10%, transparent) 1px, transparent 0) 0 0 / 16px 16px,
+    var(--paper-2);
+  border: 1px solid var(--line); border-radius: 14px;
+}
 svg.topology .node-box { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.2; rx: 10; }
 svg.topology .node-box.hot { stroke: var(--rust); stroke-width: 2.4; }
 svg.topology .node-box.fail { stroke: var(--bad); fill: var(--rose); }
@@ -462,7 +468,13 @@ svg.topology .edge.ok { stroke: var(--green-ink); }
 svg.topology .pkt { fill: var(--rust); }
 svg.topology .edge-label { fill: var(--muted); font-size: 9.5px; }
 
-.fc { display: block; width: 100%; height: auto; margin: 18px 0; }
+.fc {
+  display: block; width: 100%; height: auto; margin: 18px 0; padding: 16px;
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 10%, transparent) 1px, transparent 0) 0 0 / 16px 16px,
+    var(--paper-2);
+  border: 1px solid var(--line); border-radius: 14px;
+}
 .fc .box { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.1; }
 .fc .box-ok { fill: var(--green); stroke: var(--green-ink); }
 .fc .box-bad { fill: var(--rose); stroke: var(--bad); }
