@@ -6,7 +6,7 @@
       "file": "index.html",
       "role": "start",
       "title": "AWS Field Guide — start here",
-      "bytes": 8816,
+      "bytes": 8856,
       "headings": [
         {
           "level": 1,
@@ -87,7 +87,7 @@
       "file": "lessons/00-from-scratch.html",
       "role": "page",
       "title": "From scratch: one request between two machines",
-      "bytes": 9275,
+      "bytes": 9318,
       "headings": [
         {
           "level": 1,
@@ -143,7 +143,7 @@
       "file": "lessons/01-foundations.html",
       "role": "Lesson 1",
       "title": "Lesson 1 — VPCs, subnets, and IP addresses",
-      "bytes": 11640,
+      "bytes": 11683,
       "headings": [
         {
           "level": 1,
@@ -204,7 +204,7 @@
       "file": "lessons/02-routing.html",
       "role": "Lesson 2",
       "title": "Lesson 2 — Routing and security",
-      "bytes": 9804,
+      "bytes": 9847,
       "headings": [
         {
           "level": 1,
@@ -265,7 +265,7 @@
       "file": "lessons/03-dns.html",
       "role": "Lesson 3",
       "title": "Lesson 3 — Route 53 and service discovery",
-      "bytes": 9054,
+      "bytes": 9097,
       "headings": [
         {
           "level": 1,
@@ -311,7 +311,7 @@
       "file": "lessons/04-containers.html",
       "role": "Lesson 4",
       "title": "Lesson 4 — ECR, ECS, and CloudWatch",
-      "bytes": 10374,
+      "bytes": 10417,
       "headings": [
         {
           "level": 1,
@@ -372,7 +372,7 @@
       "file": "lessons/05-terraform.html",
       "role": "Lesson 5",
       "title": "Lesson 5 — Terraform, annotated",
-      "bytes": 19863,
+      "bytes": 19906,
       "headings": [
         {
           "level": 1,
@@ -448,7 +448,7 @@
       "file": "lessons/06-simulator.html",
       "role": "Lesson 6",
       "title": "Packet simulator — break it and find out where",
-      "bytes": 6967,
+      "bytes": 7010,
       "headings": [
         {
           "level": 1,
@@ -484,7 +484,7 @@
       "file": "lessons/07-recap.html",
       "role": "recap",
       "title": "Recap and self-check",
-      "bytes": 9736,
+      "bytes": 9779,
       "headings": [
         {
           "level": 1,
@@ -530,7 +530,7 @@
       "file": "reference/data.html",
       "role": "reference",
       "title": "The data tier — RDS, EFS, brokers, cache",
-      "bytes": 13110,
+      "bytes": 13153,
       "headings": [
         {
           "level": 1,
@@ -586,7 +586,7 @@
       "file": "reference/deploy.html",
       "role": "reference",
       "title": "Deploy safety — rolling, scaling, and the loop that never ends",
-      "bytes": 15117,
+      "bytes": 15160,
       "headings": [
         {
           "level": 1,
@@ -642,7 +642,7 @@
       "file": "reference/diagnostics.html",
       "role": "reference",
       "title": "Error diagnostics — read the failure, not the symptom",
-      "bytes": 36210,
+      "bytes": 36253,
       "headings": [
         {
           "level": 1,
@@ -688,7 +688,7 @@
       "file": "reference/secrets.html",
       "role": "reference",
       "title": "Secrets and runtime config — the layer before your code",
-      "bytes": 12966,
+      "bytes": 13009,
       "headings": [
         {
           "level": 1,
@@ -739,7 +739,7 @@
       "file": "reference/variables.html",
       "role": "reference",
       "title": "envrc → resources — what each variable actually does",
-      "bytes": 13141,
+      "bytes": 13184,
       "headings": [
         {
           "level": 1,
@@ -792,6 +792,6 @@
     "headings": 124,
     "quizzes": 35,
     "code_blocks": 25,
-    "html_bytes": 186073
+    "html_bytes": 186672
   }
 }
