@@ -36,7 +36,7 @@
     <tbody>
       <tr><td><strong>ECS agent</strong> (on the instance)</td><td><code>CannotPullContainerError</code>, <code>ResourceInitializationError</code>, <code>TaskFailedToStart</code></td><td>Your container never ran. There will be no application logs.</td><td>Whether the app is healthy — it was never started.</td></tr>
       <tr><td><strong>The kernel</strong> (cgroup, signals)</td><td>exit <code>137</code>, <code>143</code>, <code>OutOfMemory</code></td><td>The process ran and was terminated from outside.</td><td>Whether the code is correct.</td></tr>
-      <tr><td><strong>Load balancer</strong> (L7)</td><td><code>503</code>, <code>HTTPCode_ELB_5XX</code></td><td>TCP+TLS reached the ALB. DNS and routing to it are fine.</td><td>Whether the target is up, or why it is not.</td></tr>
+      <tr><td><strong>Load balancer</strong> (L7)</td><td><code>503</code>, <code>HTTPCode_ELB_5XX</code></td><td>TCP and TLS reached an ALB and it answered — the failure is behind it.</td><td>Whether the target is up, or why it is not.</td></tr>
       <tr><td><strong>Your application</strong></td><td>a stack trace, <code>500</code>, <code>ECONNREFUSED</code></td><td>The process is running and reached the code path that failed.</td><td>Anything about infrastructure — except what the app observed.</td></tr>
     </tbody>
   </table></div>
@@ -300,9 +300,11 @@
     </header>
     <div class="body">
       <p class="why">
-        <code>137 = 128 + 9</code>: the process was killed with <code>SIGKILL</code>. In a container
-        that almost always means the cgroup memory limit was exceeded and the kernel's OOM killer chose
-        your process. It is not an application exception, so there is no stack trace to read.
+        <code>137 = 128 + 9</code>: the process was killed with <code>SIGKILL</code>. Inside a
+        container that is usually the cgroup memory limit — the kernel's OOM killer chose your process —
+        but a forced stop after <code>stopTimeout</code> lands on the same code. It is not an
+        application exception, so there is no stack trace to read; <code>stoppedReason</code> and the
+        memory curve tell the two apart.
       </p>
       <ol>
         <li>Compare the task's <code>memory</code> with what the runtime actually wants. A JVM with <code>-Xmx2g</code> inside a 2,048 MiB task is already over budget once heap, metaspace, stacks and the runtime are counted.</li>
@@ -412,7 +414,7 @@
         <li>Is the process listening on that port, on that interface? Wrong port is the usual answer.</li>
         <li>Is the service bound to <code>127.0.0.1</code> instead of <code>0.0.0.0</code>?</li>
         <li>Is the destination the right <em>thing</em>? A stale DNS answer can send you to a different task than the one you are debugging.</li>
-        <li>A NACL with an explicit <code>deny</code> can also produce a reset — check the NACL before declaring the app innocent.</li>
+        <li>Only something <em>listening</em> sends a reset. A security group or NACL deny drops the packet silently and gives you a timeout instead — so a refusal is evidence <em>against</em> a filtering rule being the cause.</li>
       </ol>
       <div class="note-os">
         <span class="tag">in your OS</span>
@@ -512,7 +514,7 @@
         <a href="terraform.html#7-the-ecs-service-placement-networking-rolling-deploys">Lesson 5 §7</a>.
       </p>
       <ol>
-        <li>Task role needs <code>ssm:StartSession</code> and the three <code>ssmmessages</code> channel actions.</li>
+        <li>Task role needs the four <code>ssmmessages</code> channel actions (<code>CreateControlChannel</code>, <code>CreateDataChannel</code>, <code>OpenControlChannel</code>, <code>OpenDataChannel</code>). <code>ssm:StartSession</code> belongs to whoever runs <code>execute-command</code>, not the task.</li>
         <li>Path to <code>ssmmessages</code> endpoints: NAT gateway, or the interface endpoints.</li>
         <li>SSM agent present on the instance (ECS-optimised AMI ships it).</li>
         <li><code>TargetNotConnected</code> instead means permissions and agent are fine but the channel cannot form — path or agent.</li>

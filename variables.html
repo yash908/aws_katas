@@ -60,10 +60,11 @@
   </svg>
 
   <div class="callout warn">
-    <p><strong>A renamed variable is a destroy.</strong> If a <code>TF_VAR_</code> name changes and the
-    matching <code>variable</code> block is not kept, Terraform sees "input gone" and plans a replacement
-    — for something like <code>existing_vpc_id</code> that plan can read as
-    <em>destroy the network</em>. Read the plan before you apply it, always.</p>
+    <p><strong>A renamed variable is not a rename.</strong> If a <code>TF_VAR_</code> name changes and no
+    matching <code>variable</code> block exists, Terraform does not rename anything — it sees an input
+    with no value. A required variable makes the plan fail outright, which is the good outcome. A
+    variable with a default silently falls back to it, which is worse: the plan succeeds and builds
+    something else. Read the plan, not the name of the change.</p>
   </div>
 
   <h2 id="the-three-categories">The three categories</h2>

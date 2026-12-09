@@ -71,8 +71,10 @@ python3 tools/build_search_index.py                        # regenerate corpus +
 python3 tools/check.py                                     # links, ids, quiz indices, nav coverage
 ```
 
-`tools/check.py` exits non-zero on a broken relative `href`/`src`, a duplicate heading `id`, or a
-`data-answer` index that is out of range. Run it; do not eyeball links.
+`tools/check.py` exits non-zero on a broken relative `href`/`src`, a duplicate heading `id`, a
+`data-answer` index that is out of range, a nav entry that does not exist, or — the one that rots
+silently — a `search-data.js` / `index.json` that no longer matches the pages. Run it; do not eyeball
+links.
 
 ## Content index (where a term is explained)
 

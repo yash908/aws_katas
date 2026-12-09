@@ -116,7 +116,7 @@
   }
 }</code></pre>
   <ul>
-    <li>ECS counts consecutive failed task launches. Three failures in a row and the deployment is marked failed.</li>
+    <li>The threshold is proportional, not a fixed three: <code>(thresholdPercent / 100) × desired count</code>, clamped between 3 and 200. At <code>desired = 2</code> that is 3 failed launches; at <code>desired = 50</code> it is 50, so a large service tries much harder before it gives up.</li>
     <li><code>rollback = true</code> restores the previous task definition. Without it, the service stays stuck mid-deploy.</li>
     <li>For "healthy but wrong" (errors spiking while targets are green), the alarm-based rollback is the tool: <code>alarms { alarm_names = [...], rollback = true }</code>.</li>
   </ul>

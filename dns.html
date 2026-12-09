@@ -108,10 +108,12 @@ TF_VAR_service_discovery_namespace = "$DEPLOYMENT_ENV.$PROJECT_NAME.setu"
     <code>ttl = 1</code> and a <code>WEIGHTED</code> routing policy.</p>
     <p class="small muted"><strong>WEIGHTED versus MULTIVALUE is not cosmetic.</strong> Cloud Map's
     <code>WEIGHTED</code> policy answers each query with <em>one</em> randomly chosen healthy
-    instance; <code>MULTIVALUE</code> answers with up to eight. With a TTL of one second and a single
-    answer per query, every new connection re-asks and lands on a different task — that is what spreads
-    the load, and it is also why a resolver caching a dead task's address for a minute shows up as
-    intermittent <code>connection refused</code> rather than a clean failure.</p>
+    instance; <code>MULTIVALUE</code> answers with up to eight. With a TTL of one second and one answer
+    per query, each <em>new lookup</em> lands on a different task — so load spreads per lookup, not per
+    connection. Clients and resolvers still cache, and a keep-alive or pooled connection ignores DNS
+    entirely. The same fact explains the opposite symptom: an answer cached against a task that has
+    since gone shows up as intermittent <code>connection refused</code> rather than one clean
+    failure.</p>
   </div>
 
   <p>

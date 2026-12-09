@@ -185,24 +185,37 @@
 
   /* ---------------------------------------------------------------- search */
 
-  var modal = null, corpus = null, waiting = null, selection = 0, resultsEl, inputEl;
+  var modal = null, corpus = null, loading = false, loadFailed = false,
+      waiting = null, selection = 0, resultsEl, inputEl, opener = null;
 
+  function drain() {
+    var fns = waiting || [];
+    waiting = null;
+    for (var i = 0; i < fns.length; i++) fns[i]();
+  }
+
+  /* A failed load must not be cached: [] is truthy, so caching the failure would
+     disable search for the rest of the session with no way back. Retry next open. */
   function loadCorpus(cb) {
-    if (corpus) return cb();
+    if (corpus && corpus.length) return cb();
     waiting = waiting || [];
     waiting.push(cb);
-    if (waiting.length > 1) return;
+    if (loading) return;
+
+    loading = true;
     var s = document.createElement("script");
     s.src = "assets/search-data.js";
     s.onload = function () {
-      corpus = window.AFG_SEARCH || [];
-      waiting.forEach(function (fn) { fn(); });
-      waiting = [];
+      corpus = window.AFG_SEARCH || null;
+      loading = false;
+      loadFailed = !corpus || !corpus.length;
+      drain();
     };
     s.onerror = function () {
-      corpus = [];
-      waiting.forEach(function (fn) { fn(); });
-      waiting = [];
+      corpus = null;
+      loading = false;
+      loadFailed = true;
+      drain();
     };
     document.head.appendChild(s);
   }
@@ -225,6 +238,14 @@
       if (e.target === modal) closeSearch();
     });
     inputEl.addEventListener("input", function () { selection = 0; render(inputEl.value); });
+    modal.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab") return;
+      var f = [inputEl].concat(Array.prototype.slice.call(resultsEl.querySelectorAll("a")));
+      if (!f.length) return;
+      var i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    });
     inputEl.addEventListener("keydown", function (e) {
       var rows = resultsEl.querySelectorAll("a");
       if (e.key === "ArrowDown") { e.preventDefault(); selection = Math.min(selection + 1, rows.length - 1); mark(rows); }
@@ -240,6 +261,7 @@
   }
 
   function search(query) {
+    if (!corpus) return [];
     var terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) {
       /* empty query: one entry per page, so the panel is a table of contents */
@@ -274,6 +296,11 @@
   }
 
   function render(query) {
+    if (!corpus) {
+      resultsEl.innerHTML = '<div class="none">Search could not load <code>assets/search-data.js</code>.' +
+        ' Reload the page — or, if the file is missing, run <code>python3 tools/build_search_index.py</code>.</div>';
+      return;
+    }
     var hits = search(query);
     if (!hits.length) {
       resultsEl.innerHTML = '<div class="none">No match. Try a term from a table, an error string, or a file name like <code>sg.tf</code>.</div>';
@@ -292,6 +319,7 @@
 
   function openSearch() {
     if (!modal) buildModal();
+    opener = document.activeElement;
     loadCorpus(function () {
       modal.classList.add("open");
       inputEl.value = "";
@@ -301,7 +329,10 @@
   }
 
   function closeSearch() {
-    if (modal) modal.classList.remove("open");
+    if (!modal || !modal.classList.contains("open")) return;
+    modal.classList.remove("open");
+    if (opener && opener.focus) opener.focus();
+    opener = null;
   }
 
   document.addEventListener("DOMContentLoaded", function () {

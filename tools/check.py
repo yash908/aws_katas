@@ -9,11 +9,13 @@ hand-maintained static site:
   3. no duplicate element ids on a page
   4. every .quiz[data-answer] index is inside the range of its buttons
   5. every page is listed in assets/nav.js PAGES, and every PAGES entry exists
+  6. the generated corpus (search-data.js) and manifest (index.json) match the pages
 
 Usage: python3 tools/check.py [--quiet]
 Exit code 0 = clean, 1 = problems found.
 """
 
+import json
 import os
 import re
 import sys
@@ -47,6 +49,57 @@ def nav_pages():
     return found
 
 
+def generated_problems(ids_by_page, heads_by_page):
+    """The two generated files must agree with the pages, or search and deep links rot."""
+    problems = []
+
+    corpus_path = os.path.join(ROOT, "assets", "search-data.js")
+    if not os.path.exists(corpus_path):
+        return ["assets/search-data.js missing — run tools/build_search_index.py"]
+    raw = open(corpus_path, encoding="utf-8").read()
+    start, end = raw.find("["), raw.rfind("]")
+    try:
+        records = json.loads(raw[start:end + 1])
+    except Exception as exc:  # noqa: BLE001 - report, never raise
+        return [f"assets/search-data.js is not parseable: {exc}"]
+
+    seen = set()
+    for rec in records:
+        page, hid = rec.get("p"), rec.get("id")
+        if page not in ids_by_page:
+            problems.append(f"search-data.js: unknown page {page}")
+        elif hid not in ids_by_page[page]:
+            problems.append(f"search-data.js: {page}#{hid} no longer exists — rebuild the corpus")
+        else:
+            seen.add((page, hid))
+    for page, heads in heads_by_page.items():
+        for hid in heads:
+            if (page, hid) not in seen:
+                problems.append(f"search-data.js: missing section {page}#{hid} — rebuild the corpus")
+
+    man_path = os.path.join(ROOT, "index.json")
+    if not os.path.exists(man_path):
+        return problems + ["index.json missing — run tools/build_search_index.py"]
+    try:
+        data = json.load(open(man_path, encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        return problems + [f"index.json is not parseable: {exc}"]
+
+    listed = {p.get("file") for p in data.get("pages", [])}
+    for page in ids_by_page:
+        if page not in listed:
+            problems.append(f"index.json: missing page {page}")
+    for entry in data.get("pages", []):
+        page = entry.get("file")
+        if page not in ids_by_page:
+            problems.append(f"index.json: lists {page} which does not exist")
+            continue
+        for head in entry.get("headings", []):
+            if head.get("id") not in ids_by_page[page]:
+                problems.append(f"index.json: {page}#{head.get('id')} does not exist")
+    return problems
+
+
 def main(quiet=False):
     problems = []
     all_pages = pages()
@@ -55,6 +108,7 @@ def main(quiet=False):
         return 1
 
     ids_by_page = {}
+    heads_by_page = {}
     for page in all_pages:
         html = read(page)
         found = ID.findall(html)
@@ -62,6 +116,7 @@ def main(quiet=False):
         if dupes:
             problems.append(f"{page}: duplicate id(s) {sorted(dupes)}")
         ids_by_page[page] = set(found)
+        heads_by_page[page] = set(re.findall(r'<h[1-4][^>]*\bid="([^"]+)"', html))
 
     for page in all_pages:
         html = read(page)
@@ -98,6 +153,8 @@ def main(quiet=False):
             if 'id="' not in m.group(2):
                 text = re.sub(r"<[^>]+>", "", m.group(3)).strip()[:50]
                 problems.append(f"{page}: <h{m.group(1)}> without id: {text}")
+
+    problems += generated_problems(ids_by_page, heads_by_page)
 
     nav = nav_pages()
     if not nav:

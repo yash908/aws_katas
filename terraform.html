@@ -297,11 +297,16 @@ resource "aws_ecr_lifecycle_policy" "app_policy" {
   <div class="callout warn">
     <p><strong>That one line is not enough for a shell to open.</strong>
     <code>enable_execute_command</code> only asks the ECS agent to expose a channel. Three other things
-    must also be true: the <em>task role</em> needs <code>ssm:StartSession</code> plus
-    <code>ssmmessages:CreateControlChannel</code>, <code>CreateDataChannel</code> and
-    <code>OpenDataChannel</code>; the task needs a network path to the <code>ssmmessages</code>
-    endpoints (the shared NAT gateway, or those VPC endpoints); and the SSM agent has to be running on
-    the instance — the ECS-optimised AMI ships it, a hand-built AMI may not.</p>
+    must also be true: the <em>task role</em> needs all four messaging actions —
+    <code>ssmmessages:CreateControlChannel</code>, <code>ssmmessages:CreateDataChannel</code>,
+    <code>ssmmessages:OpenControlChannel</code> and <code>ssmmessages:OpenDataChannel</code>; the task
+    needs a network path to the <code>ssmmessages</code> endpoints (the shared NAT gateway, or those VPC
+    endpoints); and the SSM agent has to be present on the instance — the ECS-optimised AMI ships it, a
+    hand-built AMI may not.</p>
+    <p>The identity that runs <code>aws ecs execute-command</code> is a fourth party, and it needs its
+    own permissions: <code>ecs:ExecuteCommand</code> on the cluster and
+    <code>ssm:StartSession</code> on the task. Note whose permission each one is — putting
+    <code>ssm:StartSession</code> on the task role is a common and completely useless fix.</p>
     <p>Mechanically it is <code>nsenter</code>: the agent joins the task's PID, network and mount
     namespaces and starts a shell in there. So ECS Exec is the same split as everything else in this
     guide — a <em>permission</em>, a <em>route</em>, and a <em>process</em> — and the error you get

@@ -87,7 +87,7 @@
 
   <h2 id="rds">RDS: a subnet group, not a subnet</h2>
   <ul>
-    <li><strong>The group, not the subnet.</strong> RDS places itself across at least two AZs from a DB subnet group. You cannot pin it to one subnet, and a one-subnet group is rejected at creation.</li>
+    <li><strong>A group, not a placement.</strong> A DB subnet group must cover at least two Availability Zones, but that constrains the <em>group</em> — a Single-AZ instance still sits in one subnet, and Multi-AZ is what puts a standby in the second AZ.</li>
     <li><strong>The security group chain.</strong> Allow the application's security group as the source on 5432. A CIDR rule works and is worse: it keeps working after the app moves, and it lets in everything else in that range.</li>
     <li><strong>Multi-AZ is a DNS fact.</strong> On failover the endpoint name stays the same and the IP behind it changes. A client that cached the IP, or a connection pool holding an open TCP session, does not follow the flip — it hangs until a timeout, then reconnects to the new primary. That is why "the database failed over" and "the app is fine" can both be true.</li>
     <li><strong>Public access off, always.</strong> A publicly accessible database is reachable from the internet regardless of how private its subnet feels.</li>
@@ -185,13 +185,13 @@ aws ec2 describe-security-groups --group-ids &lt;db-sg-id&gt; \
   </div>
 
   <div class="card quiz" data-answer="0">
-    <p class="q">3. RDS fails over. The app reconnects to the same hostname but lands on the old primary. Why?</p>
+    <p class="q">3. RDS fails over. Some of the application's database calls keep hitting the old primary. Why?</p>
     <div class="opts">
       <button>The endpoint name is stable but the IP behind it changed, and the client cached the old one or holds an open session</button>
       <button>Multi-AZ failover changes the hostname, so DNS must be rewritten</button>
       <button>The security group must be re-applied after failover</button>
     </div>
-    <p class="explain">Failover is a DNS flip plus a new primary. Cached IPs and pooled connections do not follow it; a reconnect does.</p>
+    <p class="explain">Failover changes the address behind a stable endpoint name. A pooled connection pinned to the old address keeps talking to the old primary until it is evicted; a fresh lookup finds the new one. Two different failures, one endpoint.</p>
   </div>
 
   <div class="pager">

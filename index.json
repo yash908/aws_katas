@@ -67,7 +67,7 @@
       "file": "data.html",
       "role": "reference",
       "title": "The data tier — RDS, EFS, brokers, cache",
-      "bytes": 12878,
+      "bytes": 13056,
       "headings": [
         {
           "level": 1,
@@ -123,7 +123,7 @@
       "file": "deploy.html",
       "role": "reference",
       "title": "Deploy safety — rolling, scaling, and the loop that never ends",
-      "bytes": 14883,
+      "bytes": 15061,
       "headings": [
         {
           "level": 1,
@@ -179,7 +179,7 @@
       "file": "diagnostics.html",
       "role": "reference",
       "title": "Error diagnostics — read the failure, not the symptom",
-      "bytes": 35561,
+      "bytes": 36009,
       "headings": [
         {
           "level": 1,
@@ -225,7 +225,7 @@
       "file": "dns.html",
       "role": "Lesson 3",
       "title": "Lesson 3 — Route 53 and service discovery",
-      "bytes": 8768,
+      "bytes": 8901,
       "headings": [
         {
           "level": 1,
@@ -637,7 +637,7 @@
       "file": "terraform.html",
       "role": "Lesson 5",
       "title": "Lesson 5 — Terraform, annotated",
-      "bytes": 19272,
+      "bytes": 19704,
       "headings": [
         {
           "level": 1,
@@ -713,7 +713,7 @@
       "file": "variables.html",
       "role": "reference",
       "title": "envrc → resources — what each variable actually does",
-      "bytes": 12947,
+      "bytes": 13054,
       "headings": [
         {
           "level": 1,
@@ -766,6 +766,6 @@
     "headings": 121,
     "quizzes": 32,
     "code_blocks": 24,
-    "html_bytes": 174752
+    "html_bytes": 176228
   }
 }
