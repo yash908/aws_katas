@@ -30,9 +30,19 @@ it, and turning Pages on **publishes the content publicly** regardless of the re
 
 ## What's inside
 
+## The course
+
+Eight units, 48 steps, one idea per step. `assets/course-data.js` holds the order; the syllabus at
+[`index.html`](index.html) renders it with per-unit progress, and every lesson page carries a
+"Unit n of 8 · Step k of m" bar and a sticky **Next** button that marks the step done.
+
+Read it in order, or jump — the reference pages are deliberately outside the path.
+
+
 | # | Page | What it covers |
 |---|---|---|
 | — | [`index.html`](index.html) | The four jobs, the running example, lesson index |
+| 0 | [`00-from-scratch`](lessons/00-from-scratch.html) | Two machines, a name, a socket, a handshake — no AWS nouns yet |
 | 1 | [`01-foundations`](lessons/01-foundations.html) | Region/AZ/VPC/subnet, CIDR maths, reserved IPs, Fargate vs EC2+Spot |
 | 2 | [`02-routing`](lessons/02-routing.html) | Route tables, IGW vs NAT, peering vs Transit Gateway, SGs vs NACLs |
 | 3 | [`03-dns`](lessons/03-dns.html) | Public/private zones, alias records, routing policies, Cloud Map |
@@ -51,13 +61,14 @@ Reference pages, for looking things up rather than reading in order:
 | [`reference/data`](reference/data.html) | RDS / EFS / broker / cache connectivity |
 | [`reference/variables`](reference/variables.html) | an `envrc` value is doing something you did not expect |
 
-32 multiple-choice questions across nine pages, each with a written explanation.
+35 multiple-choice questions across ten pages, each with a written explanation.
 
 ## Repo layout
 
 ```
 index.html                 start page — the only page that must stay at the root
 lessons/
+  00-from-scratch.html     sockets, DNS, handshakes, before any AWS noun
   01-foundations.html      VPCs, subnets, CIDR, reserved IPs
   02-routing.html          route tables, IGW/NAT, peering, SG vs NACL
   03-dns.html              Route 53, hosted zones, Cloud Map

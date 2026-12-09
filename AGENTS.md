@@ -50,6 +50,7 @@ There is no build, no package manager, no test runner, no framework.
 | File | Role | Terraform it quotes |
 |---|---|---|
 | `index.html` | start page: four jobs, running example, lesson + reference tiles | — |
+| `lessons/00-from-scratch.html` | Unit 1 — sockets, DNS, handshakes, before any AWS noun; 8 steps, 3 quizzes | — |
 | `lessons/01-foundations.html` | Lesson 1 — region/AZ/VPC/subnet, CIDR calculator, reserved IPs, Fargate vs EC2+Spot | — |
 | `lessons/02-routing.html` | Lesson 2 — route tables, IGW/NAT, peering vs TGW, SG vs NACL | — |
 | `lessons/03-dns.html` | Lesson 3 — public/private zones, aliases, policies, ECS Service Discovery | — (quotes `envrc.uat` namespace var) |
@@ -73,6 +74,18 @@ level down, in `lessons/` or `reference/`.
   never bare filenames; the script prefixes `ROOT` at render time.
 - The search corpus stores root-relative `p` values too, and the panel prefixes `ROOT` before linking.
 - A new page in a deeper directory would need `data-root="../../"` and nothing else in the JS.
+
+### Course contract
+
+The learning order is data, not markup: `assets/course-data.js` is strict JSON with 8 units, each
+`{id, label, title, page, minutes, summary, learn[], steps[{id,title}]}`.
+
+- A unit's `steps` must equal the `h2` ids on its page, **in order**. `tools/check.py` rule 7 fails otherwise.
+- Every unit page must be in `assets/nav.js` `PAGES` (rule 5 covers the reverse direction).
+- Progress lives in `localStorage` under `afg.course.v1` as `{done:[unit#step], last:"unit#step"}`.
+- To add a step: add the `h2` to the page, add the same id to the manifest, run `make check`.
+- The engine mounts itself: `.course-bar`, `.course-rail` and `.course-next` are created by
+  `course.js`, never written by hand in a page. Adding a page needs only the two `course*.js` tags.
 
 ## Verification before you commit
 

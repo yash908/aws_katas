@@ -10,3 +10,6 @@
 *.log
 .venv/
 node_modules/
+
+# local plan files
+.hermes/
