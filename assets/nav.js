@@ -59,8 +59,7 @@
     var mac = /Mac|iPhone|iPad/.test(navigator.platform || "");
     var key = mac ? "⌘K" : "Ctrl K";
     return '<div class="bar-in">' +
-      '<a class="brand" href="' + ROOT + 'index.html"><span class="brand-mark" aria-hidden="true"></span>' +
-      'AWS <span class="brand-2">Field Guide</span></a>' +
+      '<a class="bar-brand-mini" href="' + ROOT + 'index.html">AWS <b>Field Guide</b></a>' +
       '<nav class="bar-links" aria-label="Primary">' +
       barLink("index.html", "Course") +
       barLink("lessons/06-simulator.html", "Simulator") +
@@ -72,9 +71,13 @@
       "</div></div>";
   }
 
-  var I_FOLDER = '<svg class="ic-folder" viewBox="0 0 16 14" aria-hidden="true"><path d="M1.3 3.1c0-.7.6-1.2 1.2-1.2h3.1l1.4 1.7h6.5c.7 0 1.2.6 1.2 1.2v6.5c0 .7-.5 1.2-1.2 1.2H2.5c-.7 0-1.2-.6-1.2-1.2V3.1Z" fill="currentColor"/></svg>';
+  var I_FOLDER = '<svg class="ic-folder" viewBox="0 0 16 14" aria-hidden="true"><path d="M1 3.4c0-.8.7-1.4 1.4-1.4h3.2c.4 0 .7.2 1 .5l1.1 1.3h6.9c.8 0 1.4.6 1.4 1.4v6.4c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4V3.4Z" fill="currentColor"/></svg>';
   var I_PAGE = '<svg class="ic-page" viewBox="0 0 12 14" aria-hidden="true"><path d="M2.2 1.4h4.6l3 3v8.2H2.2z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M6.8 1.4v3h3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
-  var I_COURSE = '<svg class="ic-folder ic-course" viewBox="0 0 16 14" aria-hidden="true"><path d="M1.3 3.1c0-.7.6-1.2 1.2-1.2h3.1l1.4 1.7h6.5c.7 0 1.2.6 1.2 1.2v6.5c0 .7-.5 1.2-1.2 1.2H2.5c-.7 0-1.2-.6-1.2-1.2V3.1Z" fill="currentColor"/></svg>';
+  var I_COURSE = '<svg class="ic-folder ic-course" viewBox="0 0 16 14" aria-hidden="true"><path d="M1 3.4c0-.8.7-1.4 1.4-1.4h3.2c.4 0 .7.2 1 .5l1.1 1.3h6.9c.8 0 1.4.6 1.4 1.4v6.4c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4V3.4Z" fill="currentColor"/></svg>';
+  var I_LOGO = '<svg class="brand-mark" viewBox="0 0 18 18" aria-hidden="true">' +
+    '<rect x="2" y="2" width="14" height="5.4" rx="1.4" class="bm-top"/>' +
+    '<rect x="2" y="9.6" width="6.2" height="6.2" rx="1.4" class="bm-left"/>' +
+    '<rect x="9.8" y="9.6" width="6.2" height="6.2" rx="1.4" class="bm-right"/></svg>';
 
   function renderSide(course, done) {
     var total = 0, doneCount = 0;
@@ -88,9 +91,26 @@
     }
     var pct = total ? Math.round((doneCount / total) * 100) : 0;
 
-    var html = '<div class="side-course">' + I_COURSE +
+    var nextHref = "";
+    if (course) {
+      outer:
+      for (var ui = 0; ui < course.units.length; ui++) {
+        var uu = course.units[ui];
+        for (var si = 0; si < uu.steps.length; si++) {
+          if (!done[uu.id + "#" + uu.steps[si].id]) {
+            nextHref = ROOT + uu.page + "#" + uu.steps[si].id;
+            break outer;
+          }
+        }
+      }
+    }
+
+    var html = '<a class="side-brand" href="' + ROOT + 'index.html">' + I_LOGO +
+      '<span class="side-brand-name">AWS <b>Field Guide</b></span></a>';
+
+    html += '<div class="side-course">' + I_COURSE +
       '<span class="side-course-label">Course</span>' +
-      '<span class="side-count">' + total + " lessons</span></div>";
+      '<span class="side-count">' + total + " steps</span></div>";
 
     html += '<nav class="side-units" aria-label="Course">';
     if (course) {
@@ -118,10 +138,12 @@
     html += "</nav>";
 
     html += '<div class="side-foot">' +
-      '<div class="side-progress-head"><span class="eyebrow">Progress</span>' +
-      '<span class="side-done">' + doneCount + " / " + total + "</span></div>" +
-      '<div class="side-progress" role="img" aria-label="' + doneCount + " of " + total + ' steps done">' +
-      '<i style="width:' + pct + '%"></i></div>' +
+      '<a class="side-progress-card" href="' + (nextHref || (ROOT + "index.html#the-course")) + '">' +
+      '<span class="spc-top"><span class="eyebrow">Progress</span>' +
+      '<span class="spc-count">' + doneCount + " / " + total + '</span>' +
+      '<span class="spc-arrow" aria-hidden="true">›</span></span>' +
+      '<span class="spc-bar" role="img" aria-label="' + doneCount + " of " + total + ' steps done">' +
+      '<i style="width:' + pct + '%"></i></span></a>' +
       '<details class="side-ref"><summary>Reference<span class="su-chev" aria-hidden="true"></span></summary><div>';
     MORE.forEach(function (p) {
       html += '<a' + (p.href === HERE ? ' class="is-active"' : "") + ' href="' + ROOT + p.href + '">' + p.label + "</a>";

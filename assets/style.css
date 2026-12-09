@@ -91,15 +91,16 @@ a:hover { color: var(--rust); }
 /* ---- top bar ------------------------------------------------------------ */
 
 header.site {
-  position: fixed; inset: 0 0 auto 0; height: 58px; z-index: 80;
+  position: fixed; inset: 0 0 auto 272px; height: 58px; z-index: 80;
   background: color-mix(in srgb, var(--paper) 92%, transparent);
   backdrop-filter: blur(10px) saturate(1.1);
   border-bottom: 1px solid var(--ink);
 }
 .bar-in {
   height: 100%; display: flex; align-items: center; gap: 20px;
-  padding: 0 20px; max-width: 1560px; margin: 0 auto;
+  padding: 0 20px 0 10px; max-width: 1560px;
 }
+.bar-brand-mini { display: none; }
 
 .nav .brand, .bar-in .brand {
   display: inline-flex; align-items: center; gap: 9px;
@@ -129,13 +130,26 @@ header.site {
 /* ---- sidebar: the course tree, reference edition ------------------------ */
 
 .side {
-  position: fixed; top: 58px; bottom: 0; left: 0; width: 272px; z-index: 70;
+  position: fixed; top: 0; bottom: 0; left: 0; width: 272px; z-index: 80;
   background: var(--sheet); border-right: 1px solid var(--ink);
-  display: flex; flex-direction: column; padding: 14px 12px 12px; gap: 6px; overflow: hidden;
+  display: flex; flex-direction: column; padding: 0 12px 12px; gap: 6px; overflow: hidden;
 }
 .side::-webkit-scrollbar { width: 8px; }
 .side::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
 .side::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+.side-brand {
+  display: flex; align-items: center; gap: 10px;
+  padding: 15px 8px 14px; margin-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+  text-decoration: none; color: var(--ink);
+}
+.side-brand-name { font-size: 15px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.side-brand-name b { background: var(--green); border-radius: 6px; padding: 1px 7px; font-weight: 800; }
+.brand-mark { width: 20px; height: 20px; flex: 0 0 auto; }
+.brand-mark .bm-top { fill: var(--rust); }
+.brand-mark .bm-left { fill: var(--bm-left, #7fa8d8); }
+.brand-mark .bm-right { fill: var(--bm-right, #a48bd0); }
 
 .side-course {
   display: flex; align-items: center; gap: 9px;
@@ -170,7 +184,7 @@ header.site {
 .side-unit[open] > summary .su-chev, .side-ref[open] > summary .su-chev { transform: rotate(45deg); }
 
 .side-icon { display: inline-flex; width: 16px; height: 14px; }
-.ic-folder { width: 15px; height: 13px; }
+.ic-folder { width: 16px; height: 14px; }
 .side-icon.u1 .ic-folder { color: var(--u1); }
 .side-icon.u2 .ic-folder { color: var(--u2); }
 .side-icon.u3 .ic-folder { color: var(--u3); }
@@ -209,7 +223,19 @@ header.site {
 .side-step.is-done { color: var(--ink-2); }
 .side-step.is-done .ic-page { opacity: .9; color: var(--green-ink); }
 
-.side-foot { flex: 0 0 auto; padding: 12px 8px 0; border-top: 1px solid var(--line-soft); }
+.side-foot { flex: 0 0 auto; padding: 10px 2px 0; }
+.side-progress-card {
+  display: block; border: 1px solid var(--line); border-radius: 12px;
+  padding: 9px 11px 10px; background: var(--sheet); box-shadow: var(--soft);
+  text-decoration: none; color: var(--ink); margin-bottom: 10px;
+  transition: border-color .12s ease, transform .12s ease;
+}
+.side-progress-card:hover { border-color: var(--ink); transform: translateY(-1px); }
+.spc-top { display: flex; align-items: center; gap: 8px; }
+.spc-count { margin-left: auto; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.spc-arrow { font-size: 14px; color: var(--muted); }
+.spc-bar { display: block; height: 5px; border-radius: 999px; background: var(--paper-2); overflow: hidden; margin-top: 9px; }
+.spc-bar i { display: block; height: 100%; background: var(--green-2); transition: width .3s ease; }
 .side-progress-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; }
 .side-done { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .side-progress { height: 6px; border-radius: 999px; background: var(--paper-2); overflow: hidden; margin-bottom: 10px; }
@@ -786,6 +812,13 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 }
 
 @media (max-width: 1180px) {
+  header.site { position: static; inset: auto; }
+  body { padding-top: 0; }
+  .bar-brand-mini { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--ink); text-decoration: none; font-size: 14px; }
+  .bar-brand-mini b { background: var(--green); border-radius: 5px; padding: 0 5px; }
+  .side { position: static; height: auto; }
+  .side-brand { display: none; }
+
   body { padding-left: 0; }
   .side {
     position: static; width: auto; height: auto; max-height: none;
