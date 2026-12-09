@@ -35,10 +35,15 @@
 
   var THEME_KEY = "afg.theme";
 
+  var SUN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
+
   function themeLabel(btn) {
     var dark = document.documentElement.getAttribute("data-theme") === "dark";
-    btn.textContent = dark ? "Light" : "Dark";
-    btn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+    btn.innerHTML = dark ? SUN : MOON;
+    var label = dark ? "Switch to light theme" : "Switch to dark theme";
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("title", label);
   }
 
   function readDone() {
@@ -59,7 +64,8 @@
     var mac = /Mac|iPhone|iPad/.test(navigator.platform || "");
     var key = mac ? "⌘K" : "Ctrl K";
     return '<div class="bar-in">' +
-      '<a class="bar-brand-mini" href="' + ROOT + 'index.html">AWS <b>Field Guide</b></a>' +
+      '<a class="brand" href="' + ROOT + 'index.html"><span class="brand-mark" aria-hidden="true"></span>' +
+      '<span class="brand__name">AWS <span>Field Guide</span></span></a>' +
       '<nav class="bar-links" aria-label="Primary">' +
       barLink("index.html", "Course") +
       barLink("lessons/06-simulator.html", "Simulator") +
@@ -71,13 +77,12 @@
       "</div></div>";
   }
 
-  var I_FOLDER = '<svg class="ic-folder" viewBox="0 0 16 14" aria-hidden="true"><path d="M1 3.4c0-.8.7-1.4 1.4-1.4h3.2c.4 0 .7.2 1 .5l1.1 1.3h6.9c.8 0 1.4.6 1.4 1.4v6.4c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4V3.4Z" fill="currentColor"/></svg>';
-  var I_PAGE = '<svg class="ic-page" viewBox="0 0 12 14" aria-hidden="true"><path d="M2.2 1.4h4.6l3 3v8.2H2.2z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M6.8 1.4v3h3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
-  var I_COURSE = '<svg class="ic-folder ic-course" viewBox="0 0 16 14" aria-hidden="true"><path d="M1 3.4c0-.8.7-1.4 1.4-1.4h3.2c.4 0 .7.2 1 .5l1.1 1.3h6.9c.8 0 1.4.6 1.4 1.4v6.4c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4V3.4Z" fill="currentColor"/></svg>';
-  var I_LOGO = '<svg class="brand-mark" viewBox="0 0 18 18" aria-hidden="true">' +
-    '<rect x="2" y="2" width="14" height="5.4" rx="1.4" class="bm-top"/>' +
-    '<rect x="2" y="9.6" width="6.2" height="6.2" rx="1.4" class="bm-left"/>' +
-    '<rect x="9.8" y="9.6" width="6.2" height="6.2" rx="1.4" class="bm-right"/></svg>';
+  var FOLDER = '<svg class="folder" width="20" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M1 3a2 2 0 0 1 2-2h4.3l2 2.2H17a2 2 0 0 1 2 2V13a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2Z"/><path class="folder__lip" d="M1 6.6h18"/></svg>';
+  var CHEV = '<svg class="mod__chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  var FILE = '<svg class="lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>';
+  var CHECK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>';
+
+  var FOLDER_COLOURS = ["sand", "green", "violet", "orange", "blue", "teal", "rose", "olive", "slate"];
 
   function renderSide(course, done) {
     var total = 0, doneCount = 0;
@@ -91,62 +96,59 @@
     }
     var pct = total ? Math.round((doneCount / total) * 100) : 0;
 
-    var nextHref = "";
-    if (course) {
-      outer:
-      for (var ui = 0; ui < course.units.length; ui++) {
-        var uu = course.units[ui];
-        for (var si = 0; si < uu.steps.length; si++) {
-          if (!done[uu.id + "#" + uu.steps[si].id]) {
-            nextHref = ROOT + uu.page + "#" + uu.steps[si].id;
-            break outer;
-          }
-        }
-      }
-    }
+    var html = '<div class="tree-root">' +
+      '<svg width="22" height="18" viewBox="0 0 20 16" aria-hidden="true"><path d="M1 3a2 2 0 0 1 2-2h4.3l2 2.2H17a2 2 0 0 1 2 2V13a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2Z" fill="currentColor"/></svg>' +
+      "<span>Course</span><span class=\"tree-root__meta\">" + total + " steps</span></div>";
 
-    var html = '<a class="side-brand" href="' + ROOT + 'index.html">' + I_LOGO +
-      '<span class="side-brand-name">AWS <b>Field Guide</b></span></a>';
-
-    html += '<div class="side-course">' + I_COURSE +
-      '<span class="side-course-label">Course</span>' +
-      '<span class="side-count">' + total + " steps</span></div>";
-
-    html += '<nav class="side-units" aria-label="Course">';
+    html += '<nav class="course" aria-label="Course">';
     if (course) {
       course.units.forEach(function (u, ui) {
-        var isCurrent = u.page === HERE;
+        var open = u.page === HERE;
         var udone = 0;
         u.steps.forEach(function (st) { if (done[u.id + "#" + st.id]) udone++; });
-        html += '<details class="side-unit' + (isCurrent ? " is-current" : "") + '"' + (isCurrent ? " open" : "") + ">" +
-          '<summary><span class="su-chev" aria-hidden="true"></span>' +
-          '<span class="side-icon u' + (ui + 1) + '" aria-hidden="true">' + I_FOLDER + "</span>" +
-          '<span class="su-t"><b class="su-n">' + (ui < 9 ? "0" : "") + (ui + 1) + ".</b> " +
+        html += '<section class="mod' + (open ? " is-open" : "") + '" data-mod="' + esc(u.id) + '">' +
+          '<button class="mod__head" type="button" aria-expanded="' + (open ? "true" : "false") + '">' +
+          CHEV +
+          FOLDER.replace('class="folder"', 'class="folder folder--' + FOLDER_COLOURS[ui % FOLDER_COLOURS.length] + '"') +
+          '<span class="mod__title">' + (ui < 9 ? "0" : "") + (ui + 1) + ". " +
           esc(String(u.label).replace(/^Unit \d+ · /, "")) + "</span>" +
-          '<span class="su-c">' + udone + "/" + u.steps.length + "</span></summary>";
-        html += '<ol class="side-steps">';
+          '<span class="mod__count">' + udone + "/" + u.steps.length + "</span></button>" +
+          '<div class="mod__body"><div class="mod__clip"><ul class="mod__lessons">';
         u.steps.forEach(function (st, si) {
           var k = u.id + "#" + st.id;
           var active = u.page === HERE && (location.hash ? location.hash === "#" + st.id : si === 0);
-          html += '<li><a class="side-step' + (done[k] ? " is-done" : "") + (active ? " is-active" : "") +
-            '" data-key="' + esc(k) + '" href="' + ROOT + u.page + "#" + st.id + '">' +
-            I_PAGE + "<span>" + esc(st.title) + "</span></a></li>";
+          var isDone = !!done[k];
+          html += '<li class="lesson' + (active ? " is-current" : "") + (isDone ? " is-done" : "") +
+            '" data-key="' + esc(k) + '"><a href="' + ROOT + u.page + "#" + st.id + '">' +
+            '<span class="lesson__markbox">' + FILE + "</span>" +
+            '<span class="lesson__title">' + esc(st.title) + "</span></a></li>";
         });
-        html += "</ol></details>";
+        html += "</ul></div></div></section>";
       });
     }
     html += "</nav>";
 
-    html += '<div class="side-foot">' +
-      '<a class="side-progress-card" href="' + (nextHref || (ROOT + "index.html#the-course")) + '">' +
-      '<span class="spc-top"><span class="eyebrow">Progress</span>' +
-      '<span class="spc-count">' + doneCount + " / " + total + '</span>' +
-      '<span class="spc-arrow" aria-hidden="true">›</span></span>' +
-      '<span class="spc-bar" role="img" aria-label="' + doneCount + " of " + total + ' steps done">' +
-      '<i style="width:' + pct + '%"></i></span></a>' +
-      '<details class="side-ref"><summary>Reference<span class="su-chev" aria-hidden="true"></span></summary><div>';
-    MORE.forEach(function (p) {
-      html += '<a' + (p.href === HERE ? ' class="is-active"' : "") + ' href="' + ROOT + p.href + '">' + p.label + "</a>";
+    html += '<section class="card progress" id="progress">' +
+      '<button class="progress__head" type="button" aria-expanded="false" aria-controls="progress-body">' +
+      '<span class="eyebrow">Progress</span><span class="progress__pct">' + pct + "%</span>" +
+      '<svg class="progress__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>' +
+      '<div class="progress__body" id="progress-body"><div class="progress__clip">' +
+      '<div class="bar"><span style="width:' + pct + '%"></span></div><ul class="progress__list">';
+    if (course) {
+      course.units.forEach(function (u) {
+        var udone = 0;
+        u.steps.forEach(function (st) { if (done[u.id + "#" + st.id]) udone++; });
+        var state = udone === 0 ? "" : (udone === u.steps.length ? " is-on" : " is-part");
+        html += "<li><span class=\"check" + state + "\">" + CHECK + "</span>" +
+          '<span class="progress__label">' + esc(String(u.label).replace(/^Unit \d+ · /, "")) + "</span>" +
+          '<span class="progress__count">' + udone + "/" + u.steps.length + "</span></li>";
+      });
+    }
+    html += "</ul></div></div></section>";
+
+    html += '<div class="side-foot"><details class="side-ref"><summary>Reference</summary><div>';
+    MORE.forEach(function (p2) {
+      html += '<a' + (p2.href === HERE ? ' class="is-active"' : "") + ' href="' + ROOT + p2.href + '">' + p2.label + "</a>";
     });
     html += "</div></details></div>";
     return html;
@@ -154,13 +156,66 @@
 
   /* The sidebar follows the reader: one active lesson at a time. */
   function setSideActive(k) {
-    var links = document.querySelectorAll(".side-step");
-    for (var i = 0; i < links.length; i++) {
-      links[i].classList.toggle("is-active", links[i].getAttribute("data-key") === k);
+    var items = document.querySelectorAll(".lesson");
+    for (var i = 0; i < items.length; i++) {
+      items[i].classList.toggle("is-current", items[i].getAttribute("data-key") === k);
     }
-    var li = document.querySelector('.side-step[data-key="' + k + '"]');
-    var unit = li && li.closest(".side-unit");
-    if (unit && !unit.open) unit.open = true;
+    var li = document.querySelector('.lesson[data-key="' + k + '"]');
+    var mod = li && li.closest(".mod");
+    if (mod && !mod.classList.contains("is-open")) {
+      mod.classList.add("is-open");
+      var head = mod.querySelector(".mod__head");
+      if (head) head.setAttribute("aria-expanded", "true");
+    }
+  }
+
+  function updateDone(course, done) {
+    if (!course) return;
+    var total = 0, got = 0;
+    course.units.forEach(function (u) {
+      var ud = 0;
+      u.steps.forEach(function (st) {
+        total++;
+        var k = u.id + "#" + st.id;
+        var is = !!done[k];
+        if (is) { ud++; got++; }
+        var li = document.querySelector('.lesson[data-key="' + k + '"]');
+        if (li) li.classList.toggle("is-done", is);
+      });
+      var head = document.querySelector('.mod[data-mod="' + u.id + '"] .mod__count');
+      if (head) head.textContent = ud + "/" + u.steps.length;
+    });
+    var pct = total ? Math.round((got / total) * 100) : 0;
+    var pc = document.querySelector(".progress__pct");
+    if (pc) pc.textContent = pct + "%";
+    var bar = document.querySelector(".progress .bar span");
+    if (bar) bar.style.width = pct + "%";
+    var rows = document.querySelectorAll(".progress__list li");
+    for (var i = 0; i < rows.length && i < course.units.length; i++) {
+      var u2 = course.units[i], d2 = 0;
+      u2.steps.forEach(function (st) { if (done[u2.id + "#" + st.id]) d2++; });
+      var c = rows[i].querySelector(".check");
+      var n = rows[i].querySelector(".progress__count");
+      if (c) { c.classList.toggle("is-on", d2 === u2.steps.length); c.classList.toggle("is-part", d2 > 0 && d2 < u2.steps.length); }
+      if (n) n.textContent = d2 + "/" + u2.steps.length;
+    }
+  }
+
+  function wireSide() {
+    var heads = document.querySelectorAll(".mod__head");
+    for (var i = 0; i < heads.length; i++) {
+      heads[i].addEventListener("click", function () {
+        var mod = this.parentNode;
+        var open = mod.classList.toggle("is-open");
+        this.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    }
+    var ph = document.querySelector(".progress__head");
+    if (ph) ph.addEventListener("click", function () {
+      var card = document.getElementById("progress");
+      var open = card.classList.toggle("is-open");
+      this.setAttribute("aria-expanded", open ? "true" : "false");
+    });
   }
 
   function buildNav() {
@@ -181,6 +236,7 @@
       header.insertAdjacentElement("afterend", side);
     }
     side.innerHTML = renderSide(course, done);
+    wireSide();
 
     var tbtn = host.querySelector("#theme-toggle");
     themeLabel(tbtn);
@@ -197,14 +253,12 @@
       if (e.detail && e.detail.key) setSideActive(e.detail.key);
     });
     side.addEventListener("click", function (e) {
-      var a = e.target.closest && e.target.closest(".side-step");
+      var a = e.target.closest && e.target.closest(".lesson");
       if (a) setSideActive(a.getAttribute("data-key"));
     });
     window.addEventListener("hashchange", function () {
-      var el = document.querySelector('.side-step.is-active');
-      var link = document.querySelector('.side-step[href$="' + location.hash + '"]');
-      if (link) setSideActive(link.getAttribute("data-key"));
-      else if (el) el.classList.remove("is-active");
+      var link = document.querySelector('.lesson a[href$="' + location.hash + '"]');
+      if (link && link.parentNode) setSideActive(link.parentNode.getAttribute("data-key"));
     });
     document.addEventListener("keydown", function (e) {
       var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "").toUpperCase());
