@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 4 — TCP, the part that bites</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body data-page="lessons/fund-04-tcp.html" data-root="../">
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Unit 04 · Part I: Fundamentals</div>
+
+  <h1 id="tcp-the-part-that-bites">TCP, the part that bites</h1>
+  <p class="lede">
+    TCP is where most "network issues" actually live, and almost none of them are the network.
+    Ports run out, pools go stale, backlogs fill, retransmits get blamed for an application
+    that is merely slow. This unit is the vocabulary you need to tell those apart.
+  </p>
+
+  <h2 id="three-packets">Three packets before a byte of data</h2>
+  <p>
+    A connection starts with SYN, SYN-ACK, ACK. Only after the third packet can data flow. Closing
+    is the same in reverse, with FIN and ACK, and states that linger afterwards — which is the next
+    step. Every state has a meaning, and <code>ss</code> prints it:
+  </p>
+  <pre><code>$ ss -tan | awk '{print $1}' | sort | uniq -c
+   18 ESTAB
+    4 TIME-WAIT
+    1 LISTEN
+    2 CLOSE-WAIT</code></pre>
+  <p>
+    <strong>ESTAB</strong> is healthy. <strong>LISTEN</strong> is a server waiting. <strong>TIME-WAIT</strong>
+    is a closed connection the kernel is still holding. <strong>CLOSE-WAIT</strong> is a connection the
+    <em>application</em> has not closed — and a pile of them is an application bug, not a network one.
+  </p>
+
+  <h2 id="when-retransmits-lie">When retransmits lie</h2>
+  <p>
+    A retransmit means a packet was not acknowledged in time. It does not mean the network lost it.
+    The receiver's kernel may have dropped it because a socket queue was full; the sender may have
+    been paused by a garbage collection stop-the-world; a proxy in between may be holding requests in
+    a queue. All of these show up as retransmits.
+  </p>
+  <div class="callout warn">
+    <p><strong>Measure in the right mode.</strong> <code>mtr</code> over UDP reports loss that is normal
+    for UDP and often says nothing about TCP. Use <code>mtr --tcp --port 443</code>. A handful of lost
+    packets is not an incident; a pattern that correlates with CPU is.</p>
+  </div>
+  <pre><code>$ mtr --tcp --port 443 --report --report-cycles 20 api.example.com</code></pre>
+
+  <h2 id="time-wait-and-ports">TIME_WAIT, CLOSE_WAIT and running out of ports</h2>
+  <p>
+    When a connection closes, the side that closes first holds it in TIME-WAIT for twice the maximum
+    segment lifetime (60 seconds on Linux). That is deliberate: it lets stray packets die and lets the
+    final ACK be retransmitted. It also means each closed connection parks a port for a minute.
+  </p>
+  <p>
+    A client that opens a <strong>new connection per request</strong> burns through the ephemeral range
+    at request rate. At a few thousand requests a second, the range is gone in seconds; new
+    <code>connect()</code> calls then fail or time out while the wire looks quiet.
+  </p>
+  <pre><code>$ cat /proc/sys/net/ipv4/ip_local_port_range    # 32768  60999
+$ ss -s | head -3
+$ ss -tan state time-wait | wc -l</code></pre>
+  <div class="callout">
+    <p><strong>The incident this unit exists for:</strong> ten thousand of one hundred fifty thousand
+    hourly requests failed with <code>connect: connection timed out</code>. Captures on both sides
+    showed nothing, because the client never got a socket to send from. The cause was an HTTP client
+    constructed per request — no reuse, no pool, ports exhausted. The fix was one line.</p>
+  </div>
+
+  <h2 id="keep-alive-and-pools">Keep-alive and connection pools</h2>
+  <p>
+    Reusing a connection skips the handshake, skips the TLS negotiation, and — the part people forget —
+    skips the ephemeral port. A pool keeps a handful of established connections and hands them out.
+    The failure modes are all configuration: an idle timeout on the server that is <em>shorter</em>
+    than the client's pool idle time, a pool maximum smaller than the concurrency, or a client library
+    that quietly creates a new client when one is missing.
+  </p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Symptom</th><th>Likely pool problem</th></tr></thead>
+    <tbody>
+      <tr><td>Occasional reset on the first request after idle</td><td>Server closed an idle connection the client still believed in</td></tr>
+      <tr><td>Throughput capped regardless of load</td><td>Pool size (or max connections per host) too small</td></tr>
+      <tr><td>TLS handshakes in every trace</td><td>No reuse at all — a client per request</td></tr>
+      <tr><td>Latency grows with concurrency, then timeouts</td><td>Queueing <em>for</em> a pool connection</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="backlog-and-accept-queue">Backlogs and accept queues</h2>
+  <p>
+    A listening socket has a queue of connections the kernel has completed but the application has
+    not accepted yet. If the application is busy, that queue fills; once full, new SYNs are dropped
+    and the client retries — which looks like packet loss at the edge. Two numbers matter:
+    <code>net.core.somaxconn</code> (kernel limit) and the backlog the application asked for.
+  </p>
+  <pre><code>$ ss -lnt
+State  Recv-Q Send-Q  Local Address:Port
+LISTEN 129    511     0.0.0.0:80            # 129 waiting to be accepted</code></pre>
+  <p>
+    A non-zero <strong>Recv-Q</strong> on a LISTEN socket is the queue. It is also where nginx's
+    <code>worker_connections</code> limit bites: each proxied connection consumes a client socket and
+    an upstream socket — two file descriptors — so a worker capped at 1024 connections and an OS file
+    limit of 1024 will fail long before CPU does.
+  </p>
+
+  <h2 id="three-commands">Three commands that replace an argument</h2>
+  <pre><code>$ curl -w 'dns %{time_namelookup} connect %{time_connect} tls %{time_appconnect} first %{time_starttransfer} total %{time_total}\n' -o /dev/null -s https://api.example.com
+$ ss -s
+$ mtr --tcp --port 443 --report api.example.com</code></pre>
+  <p>
+    The first splits a request into DNS, TCP, TLS and server time. If <code>connect</code> is large,
+    stop looking at the application. If <code>tls</code> is large, look at certificates and the
+    handshake. If <code>first</code> is large, the server is the problem. One command, three suspects
+    eliminated.
+  </p>
+
+  <h3 id="check-yourself">Check yourself</h3>
+  <div class="card quiz" data-answer="1">
+    <p class="q">1. A client shows thousands of TIME-WAIT sockets and new connections time out. What is the most likely cause?</p>
+    <div class="opts">
+      <button>The firewall is dropping SYN packets</button>
+      <button>Connections are not being reused, so ephemeral ports are exhausted</button>
+      <button>The server's backlog is too large</button>
+    </div>
+    <p class="explain">TIME-WAIT is a symptom of closing many short-lived connections. The fix is pooling or keep-alive, not firewall changes.</p>
+  </div>
+  <div class="card quiz" data-answer="2">
+    <p class="q">2. <code>curl -w</code> shows connect time high but TLS and server time low. Which layer do you investigate?</p>
+    <div class="opts">
+      <button>The application's database queries</button>
+      <button>The TLS certificate chain</button>
+      <button>TCP reachability, routing, or the accept path</button>
+    </div>
+    <p class="explain">Connect time covers the TCP handshake. High connect with fast TLS and fast first byte points at reachability or the listener, not the app.</p>
+  </div>
+
+  <div class="pager">
+    <a href="fund-03-packets.html"><small>Back</small>← Unit 3: Packets, paths and NAT</a>
+    <a class="next" href="fund-05-tls.html"><small>Next</small>Unit 5: TLS without the mystique →</a>
+  </div>
+
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="../assets/nav.js"></script>
+<script src="../assets/course-data.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

@@ -54,7 +54,8 @@ There is no build, no package manager, no test runner, no framework.
 | File | Role | Terraform it quotes |
 |---|---|---|
 | `index.html` | start page: four jobs, running example, lesson + reference tiles | — |
-| `lessons/00-from-scratch.html` | Unit 1 — sockets, DNS, handshakes, before any AWS noun; 8 steps, 3 quizzes | — |
+| `lessons/fund-01-wire.html` … `fund-09-debug.html` | Part I — the wire, DNS, packets/NAT, TCP, TLS, HTTP, Linux, queues, debugging; 48 steps | — |
+| `lessons/00-from-scratch.html` | Unit 10 — sockets, DNS, handshakes, before any AWS noun; 8 steps, 3 quizzes | — |
 | `lessons/01-foundations.html` | Lesson 1 — region/AZ/VPC/subnet, CIDR calculator, reserved IPs, Fargate vs EC2+Spot | — |
 | `lessons/02-routing.html` | Lesson 2 — route tables, IGW/NAT, peering vs TGW, SG vs NACL | — |
 | `lessons/03-dns.html` | Lesson 3 — public/private zones, aliases, policies, ECS Service Discovery | — (quotes `envrc.uat` namespace var) |
@@ -81,7 +82,8 @@ level down, in `lessons/` or `reference/`.
 
 ### Course contract
 
-The learning order is data, not markup: `assets/course-data.js` is strict JSON with 8 units, each
+The learning order is data, not markup: `assets/course-data.js` is strict JSON with 17 units in two parts
+(part I fundamentals 1–9, part II the AWS guide 10–17), each
 `{id, label, title, page, minutes, summary, learn[], steps[{id,title}]}`.
 
 - A unit's `steps` must equal the `h2` ids on its page, **in order**. `tools/check.py` rule 7 fails otherwise.

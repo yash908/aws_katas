@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 7 — The Linux under the service</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body data-page="lessons/fund-07-linux.html" data-root="../">
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Unit 07 · Part I: Fundamentals</div>
+
+  <h1 id="the-linux-under-the-service">The Linux under the service</h1>
+  <p class="lede">
+    Every container is a Linux process with limits. When the service misbehaves, the kernel already
+    knows why — it is in the load average, in the OOM log, in the file-descriptor table, in
+    <code>iowait</code>. This unit is how to read those four before touching the application.
+  </p>
+
+  <h2 id="process-and-thread">Processes, threads and what the kernel schedules</h2>
+  <p>
+    A process owns an address space; threads share it. The scheduler does not care about your
+    framework — it schedules threads. A service that "has 4 workers" but shows 40 runnable threads is
+    telling you something about its concurrency model, and a service with one thread cannot use four
+    cores no matter what the CPU graph says.
+  </p>
+  <pre><code>$ ps -eLf | grep -c "[m]y-service"      # threads, not processes
+$ cat /proc/loadavg
+0.82 1.14 1.03 2/412 88123
+$ vmstat 1 3
+procs -----------memory---------- ---swap-- -----io---- --system-- ------cpu-----
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
+ 2  0      0 812344  12044 921004    0    0     4    18  912 2140 12  4 83  1  0</code></pre>
+  <p>
+    The last field, <strong>st</strong>, is CPU steal: time your virtual machine wanted to run and the
+    hypervisor gave to someone else. High steal means the host is oversubscribed — no amount of
+    application tuning fixes it.
+  </p>
+
+  <h2 id="cpu-and-throttling">CPU: load average, quotas and throttling</h2>
+  <p>
+    Load average counts runnable plus uninterruptible tasks. On a 4-core box, a load of 4 means fully
+    busy, not broken; a load of 12 means queueing. But in containers there is a second layer: a cgroup
+    CPU quota can throttle a process that thinks it has the whole machine.
+  </p>
+  <pre><code>$ cat /sys/fs/cgroup/cpu.max            # e.g. 200000 100000 = 2 CPUs
+$ cat /sys/fs/cgroup/cpu.stat           # nr_throttled / throttled_usec
+$ top -b -n1 | head -12</code></pre>
+  <div class="callout">
+    <p><strong>Throttling looks like a slow application, not a busy one.</strong> If <code>nr_throttled</code>
+    climbs while CPU utilisation sits below the limit, the process is being paused in slices — latency
+    spikes with no CPU graph to explain them.</p>
+  </div>
+
+  <h2 id="memory-and-the-oom-killer">RSS, page cache, arenas and the OOM killer</h2>
+  <p>
+    <strong>VSZ</strong> is address space, <strong>RSS</strong> is resident pages. A process with 4 GB
+    RSS may be mostly shared libraries and page cache; a process with 400 MB RSS may be entirely
+    anonymous memory that cannot be reclaimed. When the cgroup limit is reached, the kernel picks a
+    victim by <code>oom_score</code> and kills it — the application usually logs nothing, because it
+    was not asked.
+  </p>
+  <pre><code>$ free -m
+$ cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max
+$ dmesg -T | grep -i -E "killed process|oom" | tail -5</code></pre>
+  <p>
+    Long-running services that grow with uptime are often not leaking in the application sense:
+    glibc creates per-thread malloc arenas, and memory can fragment across them. Setting
+    <code>MALLOC_ARENA_MAX</code> (or switching to jemalloc) is a real fix our engineers have reached
+    for, precisely because RSS grew while the heap looked stable.
+  </p>
+
+  <h2 id="file-descriptors">Everything is a file descriptor</h2>
+  <p>
+    Sockets, pipes, log files, inotify handles — all file descriptors. Each process has a soft and a
+    hard limit (<code>ulimit -n</code>), and each accepted connection consumes at least one. A proxy
+    consumes two per proxied request (client and upstream), which is why an nginx worker configured
+    for 1024 connections with an OS limit of 1024 hits <code>EMFILE</code> before it hits CPU.
+  </p>
+  <pre><code>$ ulimit -n
+$ ls /proc/$(pgrep -f my-service | head -1)/fd | wc -l
+$ lsof -p $(pgrep -f my-service | head -1) | wc -l</code></pre>
+  <div class="callout warn">
+    <p><strong>The error looks like a network failure:</strong> <code>too many open files</code> arrives
+    as a refused or dropped connection, and the client sees a timeout. Check the server's descriptor
+    count before you blame the path.</p>
+  </div>
+
+  <h2 id="disk-and-inodes">Disk, inodes and the full-disk bug</h2>
+  <p>
+    <code>df -h</code> shows space; <code>df -i</code> shows inodes. A filesystem can be 40% free and
+    still refuse writes because it has no inodes left — millions of tiny session or cache files do
+    that. And a deleted file still held open by a process keeps its space: <code>du</code> disagrees
+    with <code>df</code> until the process is restarted.
+  </p>
+  <pre><code>$ df -h / /var
+$ df -i / /var
+$ lsof +L1 | head          # deleted files still open
+$ iostat -xz 1 3           # %util and await, if sysstat is installed</code></pre>
+
+  <h2 id="one-screen-per-symptom">One screen per symptom</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Symptom</th><th>First command</th><th>What you are looking for</th></tr></thead>
+    <tbody>
+      <tr><td>Everything is slow</td><td><code>vmstat 1</code></td><td><code>r</code> queue, <code>wa</code>, <code>st</code></td></tr>
+      <tr><td>Latency spikes, CPU normal</td><td><code>cat /sys/fs/cgroup/cpu.stat</code></td><td>throttling counters</td></tr>
+      <tr><td>Process disappeared</td><td><code>dmesg -T | grep -i oom</code></td><td>an OOM kill with a timestamp</td></tr>
+      <tr><td>Connections refused under load</td><td><code>ulimit -n</code>, <code>ss -s</code></td><td>descriptor or port exhaustion</td></tr>
+      <tr><td>Writes failing with free space</td><td><code>df -i</code></td><td>inode exhaustion</td></tr>
+      <tr><td>Disk "full" after cleanup</td><td><code>lsof +L1</code></td><td>deleted-open files</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="check-yourself">Check yourself</h3>
+  <div class="card quiz" data-answer="1">
+    <p class="q">1. A container is killed every few hours with no application error. Where do you look first?</p>
+    <div class="opts">
+      <button>The load balancer's access logs</button>
+      <button>The kernel log for an OOM kill, and the cgroup memory limit</button>
+      <button>The DNS resolver configuration</button>
+    </div>
+    <p class="explain">A silent kill is the OOM killer's signature. The application cannot log it because it never receives a signal it can handle.</p>
+  </div>
+  <div class="card quiz" data-answer="0">
+    <p class="q">2. CPU graphs are flat, but request latency has regular spikes. What fits best?</p>
+    <div class="opts">
+      <button>cgroup CPU throttling pausing the process in slices</button>
+      <button>A DNS TTL that is too high</button>
+      <button>An expired TLS certificate</button>
+    </div>
+    <p class="explain">Throttling pauses work while utilisation stays under the quota, producing latency spikes with no CPU graph to match.</p>
+  </div>
+
+  <div class="pager">
+    <a href="fund-06-http.html"><small>Back</small>← Unit 6: HTTP at the edge</a>
+    <a class="next" href="fund-08-queues.html"><small>Next</small>Unit 8: Queues, latency and load →</a>
+  </div>
+
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="../assets/nav.js"></script>
+<script src="../assets/course-data.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

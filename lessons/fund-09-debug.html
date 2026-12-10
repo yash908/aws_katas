@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 9 — Debugging a stranger's incident</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body data-page="lessons/fund-09-debug.html" data-root="../">
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Unit 09 · Part I: Fundamentals</div>
+
+  <h1 id="debugging-a-strangers-incident">Debugging a stranger's incident</h1>
+  <p class="lede">
+    You will rarely debug your own code. You will be handed a thread, a graph and a sentence — "it's
+    timing out since 14:10" — and asked what happened. This unit is the method, and six threads to
+    practise it on before Part II adds AWS nouns to the same questions.
+  </p>
+
+  <h2 id="the-method">The method: path, layer, evidence</h2>
+  <ol>
+    <li><strong>Draw the path.</strong> Client → resolver → edge → proxy → application → dependency. Every incident lives on exactly one edge of that drawing.</li>
+    <li><strong>Name the layer, not the symptom.</strong> "Timeout" is not a layer; "TCP connect" is.</li>
+    <li><strong>Pick the cheapest evidence that separates two layers.</strong> A <code>curl -w</code> costs seconds and splits four layers. A packet capture costs an hour and proves one.</li>
+    <li><strong>Bisect.</strong> If the same request succeeds from inside the VPC and fails from outside, you have already halved the path.</li>
+    <li><strong>Timebox and write down what you ruled out.</strong> The next person needs your negatives as much as your positives.</li>
+  </ol>
+  <div class="callout">
+    <p><strong>The most expensive sentence in an incident is "it's the network".</strong> It ends
+    investigation without producing evidence, and in the corpus this part was built from, it was wrong
+    far more often than it was right.</p>
+  </div>
+
+  <h2 id="symptom-to-check">Symptom to first check</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>What you were told</th><th>First check</th><th>If it confirms</th></tr></thead>
+    <tbody>
+      <tr><td>"Connection timed out"</td><td><code>curl -w</code> connect time; <code>ss -s</code> on the client</td><td>Route/firewall, or local port exhaustion</td></tr>
+      <tr><td>"Connection refused"</td><td><code>ss -lnt</code> on the target</td><td>Nothing is listening, or it listens on the wrong address</td></tr>
+      <tr><td>"Connection reset"</td><td>Proxy logs, then <code>ss -tan state close-wait</code></td><td>A middlebox or the app closed while work was in flight</td></tr>
+      <tr><td>"502"</td><td>The proxy's error log</td><td>The proxy could not reach or parse the upstream</td></tr>
+      <tr><td>"504"</td><td>Compare the proxy timeout with the upstream's own timing</td><td>A timeout budget mismatch, not a slow app</td></tr>
+      <tr><td>"Intermittent latency spikes"</td><td>GC logs, cgroup throttling, queue depth</td><td>Pauses or queueing, not the network</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="three-incidents">Three incidents, three layers</h2>
+  <p><strong>1. The timeout that was not on the wire.</strong> Ten thousand of one hundred fifty thousand
+  hourly requests failed with <code>connect: connection timed out</code>. Captures on both sides found
+  nothing; the upstream could not see even the successful requests. The client was building a new HTTP
+  client per request, so connections were never reused and ephemeral ports ran out. Layer: sockets and
+  pooling. Evidence: TIME-WAIT count and <code>ss -s</code>, not a capture.</p>
+
+  <p><strong>2. The load that went to one box.</strong> A single nginx in front of several instances asked
+  a DNS endpoint for healthy targets. The weighted policy kept returning the same address; traffic
+  concentrated, autoscaling added capacity nobody used, and requests timed out. Layer: DNS answer
+  distribution. Evidence: repeated <code>dig</code> and a count of answers per address.</p>
+
+  <p><strong>3. The memory that grew with uptime.</strong> A service's RSS climbed for days while the heap
+  looked stable, and it was eventually killed. Layer: allocator and cgroup memory. Evidence: OOM lines
+  in <code>dmesg</code> with timestamps, and <code>MALLOC_ARENA_MAX</code> as the lever.</p>
+
+  <h2 id="the-three-line-postmortem">The three-line postmortem</h2>
+  <p>
+    Write it while the evidence is fresh, in three lines, with no blame:
+  </p>
+  <pre><code>What happened: 10k/150k hourly calls to NPCI timed out between 14:10 and 15:05.
+Evidence:      connect timeouts, TIME-WAIT ~ 28k on each task, no SYN loss upstream.
+Fix:           reuse a single HTTP client; port exhaustion gone, error rate 0.</code></pre>
+  <p>
+    If the third line is "monitor more", the incident is not finished. A fix changes the system; a
+    monitor changes your ability to watch it.
+  </p>
+
+  <h2 id="capstone">Capstone: six threads, your call</h2>
+  <p>
+    For each, name the layer you would test first and the command you would run. The answer is not the
+    final diagnosis — it is the cheapest next step.
+  </p>
+  <div class="card quiz" data-answer="1">
+    <p class="q">1. "Since the deploy, about 1 in 20 requests hangs for 30 seconds, then succeeds."</p>
+    <div class="opts">
+      <button>DNS: run dig against the resolver</button>
+      <button>Connection pool or backlog: check pool wait time and accept queue</button>
+      <button>TLS: inspect the certificate chain</button>
+    </div>
+    <p class="explain">A fraction hanging then succeeding smells like queueing for a bounded resource, not name resolution or certificates.</p>
+  </div>
+  <div class="card quiz" data-answer="2">
+    <p class="q">2. "Payments are delayed by 40 minutes; the payment API is fast and healthy."</p>
+    <div class="opts">
+      <button>The load balancer is dropping packets</button>
+      <button>DNS TTL is too high</button>
+      <button>A shared background queue is backed up by bulk work</button>
+    </div>
+    <p class="explain">A healthy API with delayed effects points downstream of the request: the queue. Look for a bulk job sharing it.</p>
+  </div>
+  <div class="card quiz" data-answer="0">
+    <p class="q">3. "The service works from a laptop, fails from inside the VPC, same URL."</p>
+    <div class="opts">
+      <button>Different resolver or private zone: compare dig from both places</button>
+      <button>Expired certificate</button>
+      <button>The application has a memory leak</button>
+    </div>
+    <p class="explain">Same name, different network, different answer — split-horizon DNS or an egress allowlist. Compare the resolver, then the egress address.</p>
+  </div>
+  <div class="card quiz" data-answer="1">
+    <p class="q">4. "CPU is at 40%, but p99 latency tripled an hour ago."</p>
+    <div class="opts">
+      <button>Add more instances immediately</button>
+      <button>Check GC pauses, cgroup throttling and queue depth before scaling</button>
+      <button>Raise all the timeouts</button>
+    </div>
+    <p class="explain">Low CPU with high latency is pauses or queueing. Scaling may help eventually, but it will not explain the change.</p>
+  </div>
+
+  <div class="pager">
+    <a href="fund-08-queues.html"><small>Back</small>← Unit 8: Queues, latency and load</a>
+    <a class="next" href="00-from-scratch.html"><small>Next</small>Part II · Unit 10: Before AWS →</a>
+  </div>
+
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="../assets/nav.js"></script>
+<script src="../assets/course-data.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

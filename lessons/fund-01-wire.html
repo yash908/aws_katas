@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 1 — The wire underneath</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body data-page="lessons/fund-01-wire.html" data-root="../">
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Unit 01 · Part I: Fundamentals</div>
+
+  <h1 id="the-wire-underneath">The wire underneath</h1>
+  <p class="lede">
+    Before subnets, before load balancers, before anything has an AWS name: a program asks a
+    question, a packet crosses a network, and a process on another machine answers. This part is
+    that layer, slowly, from the root of DNS to the last file descriptor. Part II then puts the AWS
+    names on the same boxes.
+  </p>
+
+  <h2 id="the-request">One request, no cloud</h2>
+  <p>
+    A phone opens <code>https://api.example.com/orders</code>. Nothing about that depends on a cloud
+    provider. Six things have to be true, in this order:
+  </p>
+  <ol>
+    <li>The name resolves to an address.</li>
+    <li>An address belongs to a host, and a port belongs to a process on it.</li>
+    <li>A packet from the phone can reach that host — through however many networks.</li>
+    <li>The two sides can agree on keys, so nobody in the middle can read or change the bytes.</li>
+    <li>The request arrives in a shape the server understands, with a deadline attached.</li>
+    <li>The server has a thread, a connection and enough memory to answer before the deadline.</li>
+  </ol>
+  <p>
+    Every incident you will ever read in a chat thread is one of these six failing. The trick is
+    knowing which one, and that requires knowing what each one looks like when it is healthy.
+  </p>
+  <div class="callout">
+    <p><strong>Six questions, in order.</strong> Name → address → route → keys → request → process.
+    Part I spends one unit on each, in that order, because that is the order failures present in.</p>
+  </div>
+
+  <h2 id="the-path">The path, once</h2>
+  <div class="card">
+    <svg class="topology" viewBox="0 0 900 240" role="img" aria-label="The full path of one request: stub resolver, recursive resolver, root, TLD, authoritative server, then TCP, TLS, HTTP, load balancer, application and database">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+        </marker>
+      </defs>
+      <rect class="node-box" x="10" y="26" width="140" height="58"></rect>
+      <text x="26" y="48">Stub resolver</text><text class="sub" x="26" y="66">getaddrinfo()</text>
+
+      <rect class="node-box" x="176" y="26" width="160" height="58"></rect>
+      <text x="192" y="48">Recursive resolver</text><text class="sub" x="192" y="66">walks the tree</text>
+
+      <rect class="node-box" x="362" y="26" width="120" height="58"></rect>
+      <text x="378" y="48">Root</text><text class="sub" x="378" y="66">referral</text>
+
+      <rect class="node-box" x="508" y="26" width="120" height="58"></rect>
+      <text x="524" y="48">TLD</text><text class="sub" x="524" y="66">referral</text>
+
+      <rect class="node-box" x="654" y="26" width="200" height="58"></rect>
+      <text x="670" y="48">Authoritative NS</text><text class="sub" x="670" y="66">the record itself</text>
+
+      <rect class="node-box" x="10" y="150" width="150" height="58"></rect>
+      <text x="26" y="172">TCP</text><text class="sub" x="26" y="190">three-way handshake</text>
+
+      <rect class="node-box" x="186" y="150" width="150" height="58"></rect>
+      <text x="202" y="172">TLS</text><text class="sub" x="202" y="190">keys and a certificate</text>
+
+      <rect class="node-box" x="362" y="150" width="150" height="58"></rect>
+      <text x="378" y="172">HTTP</text><text class="sub" x="378" y="190">request and deadline</text>
+
+      <rect class="node-box" x="538" y="150" width="150" height="58"></rect>
+      <text x="554" y="172">Load balancer</text><text class="sub" x="554" y="190">picks a target</text>
+
+      <rect class="node-box" x="714" y="150" width="170" height="58"></rect>
+      <text x="730" y="172">Process</text><text class="sub" x="730" y="190">threads, memory, files</text>
+
+      <line class="edge" x1="150" y1="55" x2="176" y2="55" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="336" y1="55" x2="362" y2="55" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="482" y1="55" x2="508" y2="55" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="628" y1="55" x2="654" y2="55" marker-end="url(#arrow)"></line>
+      <line class="edge edge-dash" x1="754" y1="84" x2="85" y2="150" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="160" y1="179" x2="186" y2="179" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="336" y1="179" x2="362" y2="179" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="512" y1="179" x2="538" y2="179" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="688" y1="179" x2="714" y2="179" marker-end="url(#arrow)"></line>
+    </svg>
+    <p class="small muted">Top row: turning a name into an address. Bottom row: turning an address into an answer. Units 2–9 live inside these boxes.</p>
+  </div>
+  <p>
+    Each unit zooms into one box and leaves the rest alone. That is deliberate: you cannot debug
+    a path you cannot draw, and you cannot draw it while six boxes are moving.
+  </p>
+
+  <h2 id="how-this-reads">How this part reads</h2>
+  <p>
+    Every step is the same five parts: a scene, one idea, a command whose output you can recognise,
+    a real incident from our own channels (anonymised, not invented), and a checkpoint. The incidents
+    are the reason this part exists — they are the ones that were genuinely hard, including a
+    connection timeout that survived a packet capture and a call with an upstream, and was fixed by
+    reusing an HTTP client.
+  </p>
+  <div class="callout">
+    <p><strong>The rule:</strong> never name a layer without naming the evidence that proves it.
+    "It's DNS" is a guess. "The resolver returns SERVFAIL from inside the VPC and NOERROR from my
+    laptop" is a diagnosis.</p>
+  </div>
+  <p>
+    Part II then takes all of it and puts AWS names on it: the same resolver becomes Route&nbsp;53,
+    the same NAT becomes a NAT gateway with an elastic IP, the same file-descriptor limit becomes a
+    task's <code>ulimit</code>, the same queue becomes an autoscaling policy. Nothing new appears;
+    the same boxes get labels.
+  </p>
+
+  <div class="pager">
+    <a href="../index.html"><small>Back</small>← Start</a>
+    <a class="next" href="fund-02-dns.html"><small>Next</small>Unit 2: DNS from the root down →</a>
+  </div>
+
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="../assets/nav.js"></script>
+<script src="../assets/course-data.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

@@ -41,7 +41,7 @@ what you'll learn, and Back / Next — the arrow keys do the same.
 
 ## The course
 
-Eight units, 48 steps, one idea per step. `assets/course-data.js` holds the order; the syllabus at
+Seventeen units in two parts — nine fundamentals, then eight AWS — 96 steps, one idea per step. `assets/course-data.js` holds the order; the syllabus at
 [`index.html`](index.html) renders it with per-unit progress, and every lesson page carries a
 "Unit n of 8 · Step k of m" bar and a sticky **Next** button that marks the step done.
 

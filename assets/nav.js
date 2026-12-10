@@ -12,6 +12,15 @@
 
   var PAGES = [
     { href: "index.html", label: "Start" },
+    { href: "lessons/fund-01-wire.html", label: "The wire" },
+    { href: "lessons/fund-02-dns.html", label: "DNS" },
+    { href: "lessons/fund-03-packets.html", label: "Packets" },
+    { href: "lessons/fund-04-tcp.html", label: "TCP" },
+    { href: "lessons/fund-05-tls.html", label: "TLS" },
+    { href: "lessons/fund-06-http.html", label: "HTTP" },
+    { href: "lessons/fund-07-linux.html", label: "Linux" },
+    { href: "lessons/fund-08-queues.html", label: "Queues" },
+    { href: "lessons/fund-09-debug.html", label: "Debugging" },
     { href: "lessons/00-from-scratch.html", label: "From scratch" },
     { href: "lessons/01-foundations.html", label: "Foundations" },
     { href: "lessons/02-routing.html", label: "Routing" },
@@ -102,8 +111,14 @@
 
     html += '<nav class="course" aria-label="Course">';
     if (course) {
+      var lastPart = null;
       course.units.forEach(function (u, ui) {
         var open = u.page === HERE;
+        if (u.part && u.part !== lastPart) {
+          lastPart = u.part;
+          html += '<div class="side-part">' +
+            (u.part === "I" ? "Part I · Fundamentals" : "Part II · The AWS guide") + "</div>";
+        }
         var udone = 0;
         u.steps.forEach(function (st) { if (done[u.id + "#" + st.id]) udone++; });
         html += '<section class="mod' + (open ? " is-open" : "") + '" data-mod="' + esc(u.id) + '">' +

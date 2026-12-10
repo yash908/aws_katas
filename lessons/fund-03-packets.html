@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 3 — Packets, paths and NAT</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body data-page="lessons/fund-03-packets.html" data-root="../">
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Unit 03 · Part I: Fundamentals</div>
+
+  <h1 id="packets-paths-and-nat">Packets, paths and NAT</h1>
+  <p class="lede">
+    A packet carries five numbers that identify a conversation. Everything a firewall, a router or a
+    NAT gateway does is decide whether to forward it and what to rewrite. Once you can read those
+    five numbers, "the network" stops being a rumour.
+  </p>
+
+  <h2 id="five-tuple">Five numbers identify a connection</h2>
+  <p>
+    Source address, source port, destination address, destination port, protocol. That five-tuple is
+    what every device on the path uses to decide what this packet belongs to. A server does not
+    accept "a connection from an IP" — it accepts a socket, and a socket is half of a tuple.
+  </p>
+  <pre><code>$ ss -tn
+State   Recv-Q Send-Q  Local Address:Port      Peer Address:Port
+ESTAB   0      0       10.20.4.18:5432         10.20.9.7:51422
+ESTAB   0      0       10.20.4.18:443          203.0.113.9:49812</code></pre>
+  <p>
+    The peer port is <strong>ephemeral</strong>: the kernel picked it from a range (typically
+    32768–60999) when the client called <code>connect()</code>. That range is finite, and running out
+    of it is one of the most misdiagnosed failures in this whole course.
+  </p>
+
+  <h2 id="how-a-host-decides">How a host decides where to send</h2>
+  <p>
+    A host compares the destination against its routing table and picks the <strong>most specific</strong>
+    match — longest prefix wins. If the winner is a gateway, the host needs the gateway's MAC address,
+    which it learns with ARP. If the destination is on the same subnet, it ARPs for the destination
+    itself.
+  </p>
+  <pre><code>$ ip route
+default via 10.20.0.1 dev eth0
+10.20.0.0/16 dev eth0 proto kernel scope link src 10.20.4.18
+$ ip neigh show 10.20.0.1
+10.20.0.1 dev eth0 lladdr 02:42:ac:14:00:01 REACHABLE</code></pre>
+  <div class="callout">
+    <p><strong>Two different failures look identical.</strong> "No route" means the kernel refuses to
+    send. "Route exists, ARP fails" means the packet is built and never leaves — from userspace both
+    are just a timeout.</p>
+  </div>
+
+  <h2 id="nat-and-ports">NAT: one public address, many conversations</h2>
+  <p>
+    A NAT gateway (or any NAT) rewrites the source address and port on the way out, remembers the
+    mapping, and rewrites the reply on the way back. That is why a private instance can reach the
+    internet without a public address, and why the internet cannot start a conversation with it.
+  </p>
+  <div class="card">
+    <svg class="topology" viewBox="0 0 860 190" role="img" aria-label="NAT rewrites a private source address and port to a public address and a new port, and remembers the mapping for the reply">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+        </marker>
+      </defs>
+      <rect class="node-box" x="20" y="60" width="180" height="70"></rect>
+      <text x="38" y="84">10.20.4.18:51422</text><text class="sub" x="38" y="104">task, private subnet</text>
+
+      <rect class="node-box" x="330" y="60" width="200" height="70"></rect>
+      <text x="348" y="84">NAT 203.0.113.7</text><text class="sub" x="348" y="104">remembers 51422 → 40211</text>
+
+      <rect class="node-box" x="660" y="60" width="180" height="70"></rect>
+      <text x="678" y="84">203.0.113.7:40211</text><text class="sub" x="678" y="104">what the world sees</text>
+
+      <line class="edge" x1="200" y1="95" x2="330" y2="95" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="530" y1="95" x2="660" y2="95" marker-end="url(#arrow)"></line>
+      <text class="lbl" x="212" y="85">source rewritten</text>
+      <text class="lbl" x="542" y="85">same mapping</text>
+    </svg>
+  </div>
+  <p>
+    Two operational consequences follow. First, every service behind that NAT appears to the internet
+    as the <em>same few addresses</em> — which is why partners ask you to allowlist them, and why
+    blocking a NAT address can take out an entire environment. Second, the NAT has a finite mapping
+    table; when it fills, new connections are dropped or reset.
+  </p>
+  <div class="callout warn">
+    <p><strong>Real pattern:</strong> a service that works from a laptop and fails inside a VPC is
+    often not "firewalled" — its egress address changed. Our channels are full of NAT-IP allowlist
+    requests for exactly this reason, from identity providers to log pipelines.</p>
+  </div>
+
+  <h2 id="stateful-and-stateless">Stateful and stateless firewalls</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th></th><th>Security group</th><th>Network ACL</th></tr></thead>
+    <tbody>
+      <tr><td>State</td><td>Stateful: the reply is automatically allowed</td><td>Stateless: both directions need rules</td></tr>
+      <tr><td>Applies to</td><td>The resource's interface</td><td>The whole subnet</td></tr>
+      <tr><td>Rule style</td><td>Allow only</td><td>Allow and deny, evaluated in number order</td></tr>
+      <tr><td>Classic failure</td><td>Egress rule missing, so the request goes and the reply is dropped</td><td>Inbound allowed on 443 but outbound ephemeral range blocked</td></tr>
+    </tbody>
+  </table></div>
+  <p>
+    If inbound works and replies vanish, the first question is which of these two is in the path.
+    The symptoms are identical; the fix is not.
+  </p>
+
+  <h2 id="mtu-and-black-holes">MTU, fragmentation and the silent black hole</h2>
+  <p>
+    Ethernet carries 1500 bytes by default. If a packet is bigger and "don't fragment" is set, a
+    router that cannot forward it sends back an ICMP "fragmentation needed" message and the sender
+    shrinks. When that ICMP is blocked — common in locked-down networks — the sender never learns,
+    and large packets disappear while small ones pass.
+  </p>
+  <p>
+    The signature is distinctive: <code>ping</code> works, <code>curl</code> hangs after the TCP
+    handshake, or a TLS handshake stalls when the certificate chain is large. Test it directly:
+  </p>
+  <pre><code>$ ping -c 2 -M do -s 1472 example.com   # 1472 + 28 = 1500
+$ tracepath example.com | tail -4</code></pre>
+
+  <h2 id="what-a-capture-shows">What a packet capture can and cannot tell you</h2>
+  <p>
+    <code>tcpdump</code> sees packets at one interface. It does <em>not</em> see a packet that was
+    dropped before that interface, a packet that never left the host, or — without effort — the
+    payload of a TLS connection. A capture that shows "SYN sent, nothing back" is evidence about the
+    path beyond the capture point, not proof that the far end is down.
+  </p>
+  <pre><code>$ tcpdump -ni any 'host 172.16.243.202 and tcp port 443' -c 20
+$ tcpdump -ni any 'tcp[tcpflags] &amp; (tcp-syn|tcp-rst) != 0'</code></pre>
+  <div class="callout">
+    <p><strong>The case this unit was written from:</strong> a team captured traffic on every instance
+    and found nothing useful; the upstream could not find the successful requests either. The bug was
+    not on the wire at all — it was a new HTTP client per request, exhausting local ports before the
+    packets ever became a flow. Unit 4 is that story.</p>
+  </div>
+
+  <h3 id="check-yourself">Check yourself</h3>
+  <div class="card quiz" data-answer="0">
+    <p class="q">1. Inbound HTTPS works, but the replies never arrive. Which is the most likely misconfiguration?</p>
+    <div class="opts">
+      <button>A stateless ACL that blocks the outbound ephemeral port range</button>
+      <button>A security group that needs an inbound rule for the reply port</button>
+      <button>DNS returning the wrong address</button>
+    </div>
+    <p class="explain">Security groups are stateful, so replies are automatic. ACLs are stateless, so the return traffic must be explicitly allowed.</p>
+  </div>
+  <div class="card quiz" data-answer="2">
+    <p class="q">2. <code>ping</code> succeeds but HTTPS stalls right after the handshake starts. What should you suspect?</p>
+    <div class="opts">
+      <button>DNS resolution is slow</button>
+      <button>The server's certificate is expired</button>
+      <button>An MTU problem, with ICMP "fragmentation needed" being dropped</button>
+    </div>
+    <p class="explain">Small packets pass and large ones vanish — the classic PMTU black hole. An expired certificate fails with a clear TLS error, not a stall.</p>
+  </div>
+
+  <div class="pager">
+    <a href="fund-02-dns.html"><small>Back</small>← Unit 2: DNS from the root down</a>
+    <a class="next" href="fund-04-tcp.html"><small>Next</small>Unit 4: TCP, the part that bites →</a>
+  </div>
+
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="../assets/nav.js"></script>
+<script src="../assets/course-data.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

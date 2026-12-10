@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 8 — Queues, latency and load</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body data-page="lessons/fund-08-queues.html" data-root="../">
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Unit 08 · Part I: Fundamentals</div>
+
+  <h1 id="queues-latency-and-load">Queues, latency and load</h1>
+  <p class="lede">
+    Every system is a set of queues. Latency is not a property of a request; it is a property of how
+    long that request waited. Once you see the queues, p99 stops being mysterious and autoscaling
+    stops being a reflex.
+  </p>
+
+  <h2 id="littles-law">Little's law and the knee of the curve</h2>
+  <p>
+    For a stable system, the number of items in flight equals arrival rate times time in system:
+    <code>L = λ × W</code>. Rearranged, it tells you something uncomfortable: if a service can handle
+    100 requests per second and 100 arrive, the queue does not stay small — it grows without bound,
+    because utilisation is exactly at capacity.
+  </p>
+  <div class="card">
+    <svg class="topology" viewBox="0 0 820 220" role="img" aria-label="Queueing curve: latency stays low until utilisation approaches capacity, then rises steeply">
+      <line class="edge" x1="70" y1="180" x2="760" y2="180"></line>
+      <line class="edge" x1="70" y1="180" x2="70" y2="30"></line>
+      <path d="M70 176 C 300 174, 470 166, 570 140 S 690 70, 740 34" fill="none" stroke="#cf6a3c" stroke-width="2.4"></path>
+      <text class="lbl" x="700" y="200">utilisation →</text>
+      <text class="lbl" x="18" y="40">latency</text>
+      <text class="lbl" x="480" y="120">the knee</text>
+      <line class="edge edge-dash" x1="560" y1="140" x2="560" y2="180"></line>
+    </svg>
+    <p class="small muted">Latency is flat while there is spare capacity, then rises sharply near saturation. The knee is where small traffic increases cause large latency increases.</p>
+  </div>
+  <p>
+    The practical consequence: capacity planning is about staying left of the knee, and an autoscaling
+    trigger at 80% CPU is often already late.
+  </p>
+
+  <h2 id="pools-starve">Pools starve quietly</h2>
+  <p>
+    A pool is a queue with a hard limit: database connections, worker threads, HTTP clients. When all
+    the connections are checked out, callers wait — and they wait <em>before</em> any timeout inside
+    the request starts. That is why pool starvation shows up as latency that has no corresponding slow
+    query, and why the queue depth is a better metric than pool utilisation.
+  </p>
+  <div class="callout">
+    <p><strong>Real pattern:</strong> a burst of report-generation requests filled the same background
+    queue that processed payment events. Nothing was down; payments were simply behind reports. The
+    fix was a separate queue for the bulk work — a bulkhead, not a bigger queue.</p>
+  </div>
+
+  <h2 id="the-pauses-you-cannot-see">The pauses you cannot see</h2>
+  <p>
+    A garbage collector stops the world to reclaim memory. For tens or hundreds of milliseconds, no
+    request is served, no timeout is checked, no log line is written. Then everything resumes and the
+    latency graph shows a spike with no CPU spike, because the CPU was busy doing exactly the thing
+    you cannot see from outside.
+  </p>
+  <pre><code># JVM: -Xlog:gc*:file=/var/log/gc.log:time,uptime
+# Go:  GODEBUG=gctrace=1 ./service
+# Python: gc.callbacks / py-spy dump during the spike</code></pre>
+  <p>
+    Correlate the pause timestamps with the latency spikes before you change a timeout. A pause that
+    exceeds the client's timeout is a timeout; the network did nothing.
+  </p>
+
+  <h2 id="autoscaling-lags">Autoscaling lags the thing it is scaling</h2>
+  <p>
+    Autoscaling is a control loop with three delays: the metric window, the decision cooldown, and the
+    warm-up before a new instance serves traffic. Under a sharp spike, the system can spend the entire
+    incident deciding to scale. That is why queue depth and request rate are better triggers than CPU,
+    and why a warm pool exists.
+  </p>
+  <p>
+    There is also a failure where scaling is correct but useless: instances are added, yet no traffic
+    reaches them because the thing distributing traffic still hands out one address. We saw exactly
+    that in the DNS case in Unit 2 — autoscaling spinning up capacity that nothing routed to.
+  </p>
+
+  <h2 id="percentiles">p99 is the user you have not met</h2>
+  <p>
+    An average hides the shape. If 99 requests take 10 ms and one takes 2 seconds, the average is about
+    30 ms and one user had a terrible time. Percentiles describe the tail; the tail is where timeouts
+    and retries live.
+  </p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Metric</th><th>What it answers</th><th>How it lies</th></tr></thead>
+    <tbody>
+      <tr><td>Average</td><td>Total time ÷ requests</td><td>Hidden by the fast majority</td></tr>
+      <tr><td>p50</td><td>The typical user</td><td>Ignores the users who suffer</td></tr>
+      <tr><td>p99</td><td>The tail</td><td>Needs enough requests to be stable; a low-traffic endpoint's p99 is noise</td></tr>
+      <tr><td>Max</td><td>The worst case</td><td>One outlier can own it for a day</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small muted">Watch p99 and the error rate together; either alone is a half-truth.</p>
+
+  <h3 id="check-yourself">Check yourself</h3>
+  <div class="card quiz" data-answer="2">
+    <p class="q">1. Latency rises sharply while throughput stays flat. What is the best explanation?</p>
+    <div class="opts">
+      <button>The network is losing packets</button>
+      <button>DNS TTLs are too low</button>
+      <button>The system is at its knee: requests are queueing faster than they are served</button>
+    </div>
+    <p class="explain">Flat throughput with rising latency is the queueing signature. Packets and DNS would show other evidence first.</p>
+  </div>
+  <div class="card quiz" data-answer="1">
+    <p class="q">2. Which autoscaling trigger reacts earliest to a traffic spike?</p>
+    <div class="opts">
+      <button>Average CPU over 15 minutes</button>
+      <button>Queue depth or request rate per target</button>
+      <button>Memory usage</button>
+    </div>
+    <p class="explain">Queue depth reflects work waiting now; CPU lags behind and averages away spikes.</p>
+  </div>
+
+  <div class="pager">
+    <a href="fund-07-linux.html"><small>Back</small>← Unit 7: The Linux under the service</a>
+    <a class="next" href="fund-09-debug.html"><small>Next</small>Unit 9: Debugging a stranger's incident →</a>
+  </div>
+
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="../assets/nav.js"></script>
+<script src="../assets/course-data.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

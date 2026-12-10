@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 2 — DNS from the root down</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body data-page="lessons/fund-02-dns.html" data-root="../">
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Unit 02 · Part I: Fundamentals</div>
+
+  <h1 id="dns-from-the-root-down">DNS from the root down</h1>
+  <p class="lede">
+    DNS is not a lookup table. It is a delegation tree, walked by programs that remember answers
+    for exactly as long as the owner said they could. Once you can see the tree, TTLs stop being
+    trivia and start being the reason a failover took forty minutes.
+  </p>
+
+  <h2 id="the-question">A name is a question, not a thing</h2>
+  <p>
+    Your application never "has" a hostname — it calls <code>getaddrinfo()</code>, which reads
+    <code>/etc/resolv.conf</code>, picks a nameserver, and asks a question:
+    <em>what address belongs to this name?</em> That first program is the <strong>stub resolver</strong>:
+    it has no cache of its own and no idea where the answer lives.
+  </p>
+  <pre><code>$ getent hosts api.internal.example
+10.20.4.18      api.internal.example
+$ cat /etc/resolv.conf
+nameserver 10.0.0.2
+search internal.example svc.example</code></pre>
+  <p>
+    Two things in that file cause real incidents. <code>nameserver</code> decides who answers, and
+    <code>search</code> decides that a bare name like <code>payments</code> is tried as
+    <code>payments.internal.example</code> before it is tried as <code>payments.</code>. A container
+    that resolves a short name on a laptop but not inside a task is usually a search-domain
+    difference, not a broken record.
+  </p>
+
+  <h2 id="root-tld-authoritative">Root, TLD, authoritative: the delegation chain</h2>
+  <p>
+    No server knows every name. The tree is split, and each level only knows who to ask next.
+    Thirteen root server identities (anycast, so hundreds of machines answer to those addresses)
+    know where the TLDs live. The <code>.com</code> servers know which nameservers are authoritative
+    for <code>example.com</code>. Those nameservers know the records themselves. Watch it happen:
+  </p>
+  <pre><code>$ dig +trace api.example.com A
+.            518400  IN  NS   a.root-servers.net.
+com.         172800  IN  NS   a.gtld-servers.net.
+example.com. 172800  IN  NS   ns1.example.com.
+api.example.com. 300 IN  A    203.0.113.40</code></pre>
+  <div class="card">
+    <svg class="topology" viewBox="0 0 880 210" role="img" aria-label="Delegation chain: root refers to the TLD, the TLD refers to the authoritative nameserver, which returns the record">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
+        </marker>
+      </defs>
+      <rect class="node-box" x="20" y="60" width="170" height="64"></rect>
+      <text x="40" y="84">Root (.)</text><text class="sub" x="40" y="104">"ask the .com servers"</text>
+
+      <rect class="node-box" x="250" y="60" width="190" height="64"></rect>
+      <text x="270" y="84">TLD (.com)</text><text class="sub" x="270" y="104">"ask ns1.example.com"</text>
+
+      <rect class="node-box" x="500" y="60" width="220" height="64"></rect>
+      <text x="520" y="84">Authoritative NS</text><text class="sub" x="520" y="104">"A 203.0.113.40, TTL 300"</text>
+
+      <rect class="node-box" x="760" y="60" width="100" height="64"></rect>
+      <text x="776" y="84">Answer</text><text class="sub" x="776" y="104">cached</text>
+
+      <line class="edge" x1="190" y1="92" x2="250" y2="92" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="440" y1="92" x2="500" y2="92" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="720" y1="92" x2="760" y2="92" marker-end="url(#arrow)"></line>
+      <text class="lbl" x="198" y="82">referral</text>
+      <text class="lbl" x="448" y="82">referral</text>
+      <text class="lbl" x="726" y="82">record</text>
+    </svg>
+  </div>
+  <div class="callout">
+    <p><strong>Each step is a <em>referral</em>, not an answer.</p>
+  </div>
+
+  <h2 id="recursion-and-ttl">Recursion, caching, and the TTL that decides your failover</h2>
+  <p>
+    Your stub resolver asks one question and expects one answer — that is <strong>recursion</strong>,
+    and the recursive resolver (your VPC resolver at <code>10.0.0.2</code>, or a public one) does the
+    walking. It caches every referral and every record for the TTL the owner set. That cache is why
+    DNS changes are not instant, and why "we updated Route 53" is not a fix until the old TTL has
+    expired everywhere.
+  </p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Record</th><th>TTL you set</th><th>What actually happens</th></tr></thead>
+    <tbody>
+      <tr><td><code>A api.example.com</code></td><td>300</td><td>Resolvers may serve the old address for up to 5 minutes, and some clients cache longer than the protocol allows.</td></tr>
+      <tr><td><code>CNAME</code> chain</td><td>300 + 60</td><td>Every link is cached separately; the effective delay is the sum along the chain.</td></tr>
+      <tr><td>NXDOMAIN</td><td>SOA minimum</td><td>A negative answer is cached too. A record created a minute ago can still "not exist" for resolvers that already asked.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small muted">The practical rule: set a low TTL <em>before</em> a planned cutover, not during it.</p>
+
+  <h2 id="records-that-matter">The six records you will actually meet</h2>
+  <ul>
+    <li><strong>A / AAAA</strong> — name to IPv4 / IPv6 address. The only records that end the walk.</li>
+    <li><strong>CNAME</strong> — "this name is an alias for that name"; the resolver keeps walking. Illegal at a zone apex, which is why AWS has ALIAS.</li>
+    <li><strong>NS</strong> — the delegation itself: which servers are authoritative below this point.</li>
+    <li><strong>SOA</strong> — zone identity and the negative-caching timer. Its minimum is the NXDOMAIN TTL.</li>
+    <li><strong>MX / TXT</strong> — mail routing and verification. TXT is where SPF, DKIM and half the "why is our email failing" threads live.</li>
+    <li><strong>ALIAS (Route&nbsp;53)</strong> — a name pointing at an AWS resource, resolved inside Route&nbsp;53 and free to query; behaves like an A record at the apex.</li>
+  </ul>
+  <pre><code>$ dig +short api.example.com CNAME
+$ dig +short api.example.com A
+$ dig api.example.com SOA +short</code></pre>
+
+  <h2 id="private-zones-and-split-horizon">Private zones, Cloud Map, and split-horizon DNS</h2>
+  <p>
+    A private hosted zone answers only inside the VPCs it is associated with. That is how
+    <code>api.internal.example</code> can resolve to <code>10.20.4.18</code> for a task and not exist
+    at all for your laptop. AWS does the same thing with a <em>private hosted zone</em>, and ECS Service Discovery builds one
+    for you — Part II shows that wiring. The mechanism is identical: a zone only some resolvers can see.
+  </p>
+  <p>
+    Same name, different answers, depending on who asks — <strong>split-horizon</strong>. It is
+    extremely useful and it is also why "it works from my machine" is not evidence. Test from inside
+    the VPC, with the same resolver the application uses:
+  </p>
+  <pre><code>$ dig +short api.internal.example @10.0.0.2
+$ cat /etc/resolv.conf | grep -E "nameserver|search"</code></pre>
+  <div class="callout warn">
+    <p><strong>Containers inherit the VPC resolver, not yours.</strong> A task on <code>10.20.x.x</code>
+    asks <code>10.0.0.2</code>; your laptop asks your router. A private record that resolves in one
+    place and not the other is not a bug in DNS — it is the zone doing its job.</p>
+  </div>
+
+  <h2 id="case-the-policy-that-pinned-traffic">Case: the policy that pinned traffic to one box</h2>
+  <p>
+    A load test at one of our teams had a single nginx in front of several application instances.
+    nginx asked a Route&nbsp;53 service-discovery endpoint every ten seconds for healthy instances.
+    The endpoint used a <em>weighted</em> policy and returned <strong>one</strong> address per answer —
+    and it did not rotate evenly. The same instance kept winning the lottery, traffic piled onto it,
+    CPU and memory climbed, autoscaling added instances that received nothing, and requests timed out.
+  </p>
+  <p>
+    The fix was not a bigger instance. They switched the policy to <strong>multivalue</strong>, so the
+    answer contained every healthy address, and let nginx do the balancing. Timeouts fell and
+    throughput rose roughly in proportion to the number of instances.
+  </p>
+  <div class="callout">
+    <p><strong>What to check when load is uneven:</strong> query the endpoint repeatedly from the same
+    host and count the answers (<code>for i in $(seq 10); do dig +short svc.example; done | sort | uniq -c</code>).
+    If one address dominates, the problem is the answer, not the balancer.</p>
+  </div>
+
+  <h3 id="check-yourself">Check yourself</h3>
+  <div class="card quiz" data-answer="1">
+    <p class="q">1. A record was changed in Route 53 one minute ago. A resolver still returns the old address. Why?</p>
+    <div class="opts">
+      <button>Route 53 has not propagated the change yet</button>
+      <button>The resolver cached the previous answer for its TTL</button>
+      <button>The record is in a private zone</button>
+    </div>
+    <p class="explain">Route 53 is authoritative and answers immediately. Every cache between the client and the zone holds the old answer until its TTL expires.</p>
+  </div>
+  <div class="card quiz" data-answer="2">
+    <p class="q">2. <code>dig +trace</code> shows the root and the TLD, then stops with no answer. What is the most useful next question?</p>
+    <div class="opts">
+      <button>Is the client's internet connection up?</button>
+      <button>Is the TLD server healthy?</button>
+      <button>Does the zone's NS record point at nameservers that actually answer for it?</button>
+    </div>
+    <p class="explain">A trace that reaches the TLD but never gets a referral to an authoritative server usually means the delegation points at nameservers that are down, wrong, or not authoritative for the zone.</p>
+  </div>
+
+  <div class="pager">
+    <a href="fund-01-wire.html"><small>Back</small>← Unit 1: The wire underneath</a>
+    <a class="next" href="fund-03-packets.html"><small>Next</small>Unit 3: Packets, paths and NAT →</a>
+  </div>
+
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="../assets/nav.js"></script>
+<script src="../assets/course-data.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

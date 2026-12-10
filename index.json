@@ -6,7 +6,7 @@
       "file": "index.html",
       "role": "start",
       "title": "AWS Field Guide — start here",
-      "bytes": 9709,
+      "bytes": 9763,
       "headings": [
         {
           "level": 1,
@@ -86,8 +86,8 @@
     {
       "file": "lessons/00-from-scratch.html",
       "role": "page",
-      "title": "From scratch: one request between two machines",
-      "bytes": 9318,
+      "title": "Unit 10 — Before AWS",
+      "bytes": 9342,
       "headings": [
         {
           "level": 1,
@@ -142,8 +142,8 @@
     {
       "file": "lessons/01-foundations.html",
       "role": "Lesson 1",
-      "title": "Lesson 1 — VPCs, subnets, and IP addresses",
-      "bytes": 11683,
+      "title": "Unit 11 — the network",
+      "bytes": 11716,
       "headings": [
         {
           "level": 1,
@@ -203,8 +203,8 @@
     {
       "file": "lessons/02-routing.html",
       "role": "Lesson 2",
-      "title": "Lesson 2 — Routing and security",
-      "bytes": 9847,
+      "title": "Unit 12 — Routing and security",
+      "bytes": 9868,
       "headings": [
         {
           "level": 1,
@@ -264,8 +264,8 @@
     {
       "file": "lessons/03-dns.html",
       "role": "Lesson 3",
-      "title": "Lesson 3 — Route 53 and service discovery",
-      "bytes": 9097,
+      "title": "Unit 13 — Route 53",
+      "bytes": 9096,
       "headings": [
         {
           "level": 1,
@@ -310,8 +310,8 @@
     {
       "file": "lessons/04-containers.html",
       "role": "Lesson 4",
-      "title": "Lesson 4 — ECR, ECS, and CloudWatch",
-      "bytes": 10417,
+      "title": "Unit 14 — ECS, ECR, CloudWatch",
+      "bytes": 10434,
       "headings": [
         {
           "level": 1,
@@ -371,8 +371,8 @@
     {
       "file": "lessons/05-terraform.html",
       "role": "Lesson 5",
-      "title": "Lesson 5 — Terraform, annotated",
-      "bytes": 19906,
+      "title": "Unit 15 — Terraform, annotated",
+      "bytes": 19927,
       "headings": [
         {
           "level": 1,
@@ -447,8 +447,8 @@
     {
       "file": "lessons/06-simulator.html",
       "role": "Lesson 6",
-      "title": "Packet simulator — break it and find out where",
-      "bytes": 7010,
+      "title": "Unit 16 — Packet simulator",
+      "bytes": 7020,
       "headings": [
         {
           "level": 1,
@@ -483,8 +483,8 @@
     {
       "file": "lessons/07-recap.html",
       "role": "recap",
-      "title": "Recap and self-check",
-      "bytes": 9779,
+      "title": "Unit 17 — Recap and self-check",
+      "bytes": 9828,
       "headings": [
         {
           "level": 1,
@@ -523,6 +523,425 @@
         }
       ],
       "quizzes": 5,
+      "code_blocks": 1,
+      "terraform_files": []
+    },
+    {
+      "file": "lessons/fund-01-wire.html",
+      "role": "page",
+      "title": "Unit 1 — The wire underneath",
+      "bytes": 7171,
+      "headings": [
+        {
+          "level": 1,
+          "id": "the-wire-underneath",
+          "text": "The wire underneath"
+        },
+        {
+          "level": 2,
+          "id": "the-request",
+          "text": "One request, no cloud"
+        },
+        {
+          "level": 2,
+          "id": "the-path",
+          "text": "The path, once"
+        },
+        {
+          "level": 2,
+          "id": "how-this-reads",
+          "text": "How this part reads"
+        }
+      ],
+      "quizzes": 0,
+      "code_blocks": 0,
+      "terraform_files": []
+    },
+    {
+      "file": "lessons/fund-02-dns.html",
+      "role": "page",
+      "title": "Unit 2 — DNS from the root down",
+      "bytes": 10985,
+      "headings": [
+        {
+          "level": 1,
+          "id": "dns-from-the-root-down",
+          "text": "DNS from the root down"
+        },
+        {
+          "level": 2,
+          "id": "the-question",
+          "text": "A name is a question, not a thing"
+        },
+        {
+          "level": 2,
+          "id": "root-tld-authoritative",
+          "text": "Root, TLD, authoritative: the delegation chain"
+        },
+        {
+          "level": 2,
+          "id": "recursion-and-ttl",
+          "text": "Recursion, caching, and the TTL that decides your failover"
+        },
+        {
+          "level": 2,
+          "id": "records-that-matter",
+          "text": "The six records you will actually meet"
+        },
+        {
+          "level": 2,
+          "id": "private-zones-and-split-horizon",
+          "text": "Private zones, Cloud Map, and split-horizon DNS"
+        },
+        {
+          "level": 2,
+          "id": "case-the-policy-that-pinned-traffic",
+          "text": "Case: the policy that pinned traffic to one box"
+        },
+        {
+          "level": 3,
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 2,
+      "code_blocks": 4,
+      "terraform_files": []
+    },
+    {
+      "file": "lessons/fund-03-packets.html",
+      "role": "page",
+      "title": "Unit 3 — Packets, paths and NAT",
+      "bytes": 9420,
+      "headings": [
+        {
+          "level": 1,
+          "id": "packets-paths-and-nat",
+          "text": "Packets, paths and NAT"
+        },
+        {
+          "level": 2,
+          "id": "five-tuple",
+          "text": "Five numbers identify a connection"
+        },
+        {
+          "level": 2,
+          "id": "how-a-host-decides",
+          "text": "How a host decides where to send"
+        },
+        {
+          "level": 2,
+          "id": "nat-and-ports",
+          "text": "NAT: one public address, many conversations"
+        },
+        {
+          "level": 2,
+          "id": "stateful-and-stateless",
+          "text": "Stateful and stateless firewalls"
+        },
+        {
+          "level": 2,
+          "id": "mtu-and-black-holes",
+          "text": "MTU, fragmentation and the silent black hole"
+        },
+        {
+          "level": 2,
+          "id": "what-a-capture-shows",
+          "text": "What a packet capture can and cannot tell you"
+        },
+        {
+          "level": 3,
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 2,
+      "code_blocks": 4,
+      "terraform_files": []
+    },
+    {
+      "file": "lessons/fund-04-tcp.html",
+      "role": "page",
+      "title": "Unit 4 — TCP, the part that bites",
+      "bytes": 8273,
+      "headings": [
+        {
+          "level": 1,
+          "id": "tcp-the-part-that-bites",
+          "text": "TCP, the part that bites"
+        },
+        {
+          "level": 2,
+          "id": "three-packets",
+          "text": "Three packets before a byte of data"
+        },
+        {
+          "level": 2,
+          "id": "when-retransmits-lie",
+          "text": "When retransmits lie"
+        },
+        {
+          "level": 2,
+          "id": "time-wait-and-ports",
+          "text": "TIME_WAIT, CLOSE_WAIT and running out of ports"
+        },
+        {
+          "level": 2,
+          "id": "keep-alive-and-pools",
+          "text": "Keep-alive and connection pools"
+        },
+        {
+          "level": 2,
+          "id": "backlog-and-accept-queue",
+          "text": "Backlogs and accept queues"
+        },
+        {
+          "level": 2,
+          "id": "three-commands",
+          "text": "Three commands that replace an argument"
+        },
+        {
+          "level": 3,
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 2,
+      "code_blocks": 5,
+      "terraform_files": []
+    },
+    {
+      "file": "lessons/fund-05-tls.html",
+      "role": "page",
+      "title": "Unit 5 — TLS without the mystique",
+      "bytes": 6691,
+      "headings": [
+        {
+          "level": 1,
+          "id": "tls-without-the-mystique",
+          "text": "TLS without the mystique"
+        },
+        {
+          "level": 2,
+          "id": "what-tls-promises",
+          "text": "What TLS actually promises"
+        },
+        {
+          "level": 2,
+          "id": "the-handshake-and-sni",
+          "text": "The handshake, SNI, and the part everyone forgets"
+        },
+        {
+          "level": 2,
+          "id": "chain-of-trust",
+          "text": "Chain of trust, expiry and rotation"
+        },
+        {
+          "level": 2,
+          "id": "four-failures",
+          "text": "Four TLS failures and what they mean"
+        },
+        {
+          "level": 2,
+          "id": "inspecting-a-handshake",
+          "text": "Inspecting a handshake"
+        },
+        {
+          "level": 3,
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 2,
+      "code_blocks": 1,
+      "terraform_files": []
+    },
+    {
+      "file": "lessons/fund-06-http.html",
+      "role": "page",
+      "title": "Unit 6 — HTTP at the edge",
+      "bytes": 7933,
+      "headings": [
+        {
+          "level": 1,
+          "id": "http-at-the-edge",
+          "text": "HTTP at the edge"
+        },
+        {
+          "level": 2,
+          "id": "the-request",
+          "text": "The request, and the parts a proxy rewrites"
+        },
+        {
+          "level": 2,
+          "id": "who-blames-whom",
+          "text": "499, 502, 503, 504: who is blaming whom"
+        },
+        {
+          "level": 2,
+          "id": "timeouts-are-a-budget",
+          "text": "Timeouts are a budget, not a switch"
+        },
+        {
+          "level": 2,
+          "id": "retries-multiply",
+          "text": "Retries turn a blip into an outage"
+        },
+        {
+          "level": 2,
+          "id": "balancers-and-health-checks",
+          "text": "ALB, NLB, health checks and the path through nginx"
+        },
+        {
+          "level": 2,
+          "id": "waf-and-allowlists",
+          "text": "WAF, rate limits and the IP allowlist economy"
+        },
+        {
+          "level": 3,
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 2,
+      "code_blocks": 1,
+      "terraform_files": []
+    },
+    {
+      "file": "lessons/fund-07-linux.html",
+      "role": "page",
+      "title": "Unit 7 — The Linux under the service",
+      "bytes": 7985,
+      "headings": [
+        {
+          "level": 1,
+          "id": "the-linux-under-the-service",
+          "text": "The Linux under the service"
+        },
+        {
+          "level": 2,
+          "id": "process-and-thread",
+          "text": "Processes, threads and what the kernel schedules"
+        },
+        {
+          "level": 2,
+          "id": "cpu-and-throttling",
+          "text": "CPU: load average, quotas and throttling"
+        },
+        {
+          "level": 2,
+          "id": "memory-and-the-oom-killer",
+          "text": "RSS, page cache, arenas and the OOM killer"
+        },
+        {
+          "level": 2,
+          "id": "file-descriptors",
+          "text": "Everything is a file descriptor"
+        },
+        {
+          "level": 2,
+          "id": "disk-and-inodes",
+          "text": "Disk, inodes and the full-disk bug"
+        },
+        {
+          "level": 2,
+          "id": "one-screen-per-symptom",
+          "text": "One screen per symptom"
+        },
+        {
+          "level": 3,
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 2,
+      "code_blocks": 5,
+      "terraform_files": []
+    },
+    {
+      "file": "lessons/fund-08-queues.html",
+      "role": "page",
+      "title": "Unit 8 — Queues, latency and load",
+      "bytes": 7087,
+      "headings": [
+        {
+          "level": 1,
+          "id": "queues-latency-and-load",
+          "text": "Queues, latency and load"
+        },
+        {
+          "level": 2,
+          "id": "littles-law",
+          "text": "Little's law and the knee of the curve"
+        },
+        {
+          "level": 2,
+          "id": "pools-starve",
+          "text": "Pools starve quietly"
+        },
+        {
+          "level": 2,
+          "id": "the-pauses-you-cannot-see",
+          "text": "The pauses you cannot see"
+        },
+        {
+          "level": 2,
+          "id": "autoscaling-lags",
+          "text": "Autoscaling lags the thing it is scaling"
+        },
+        {
+          "level": 2,
+          "id": "percentiles",
+          "text": "p99 is the user you have not met"
+        },
+        {
+          "level": 3,
+          "id": "check-yourself",
+          "text": "Check yourself"
+        }
+      ],
+      "quizzes": 2,
+      "code_blocks": 1,
+      "terraform_files": []
+    },
+    {
+      "file": "lessons/fund-09-debug.html",
+      "role": "page",
+      "title": "Unit 9 — Debugging a stranger's incident",
+      "bytes": 7778,
+      "headings": [
+        {
+          "level": 1,
+          "id": "debugging-a-strangers-incident",
+          "text": "Debugging a stranger's incident"
+        },
+        {
+          "level": 2,
+          "id": "the-method",
+          "text": "The method: path, layer, evidence"
+        },
+        {
+          "level": 2,
+          "id": "symptom-to-check",
+          "text": "Symptom to first check"
+        },
+        {
+          "level": 2,
+          "id": "three-incidents",
+          "text": "Three incidents, three layers"
+        },
+        {
+          "level": 2,
+          "id": "the-three-line-postmortem",
+          "text": "The three-line postmortem"
+        },
+        {
+          "level": 2,
+          "id": "capstone",
+          "text": "Capstone: six threads, your call"
+        }
+      ],
+      "quizzes": 4,
       "code_blocks": 1,
       "terraform_files": []
     },
@@ -788,10 +1207,10 @@
     }
   ],
   "totals": {
-    "pages": 14,
-    "headings": 124,
-    "quizzes": 35,
-    "code_blocks": 25,
-    "html_bytes": 187525
+    "pages": 23,
+    "headings": 188,
+    "quizzes": 53,
+    "code_blocks": 47,
+    "html_bytes": 261076
   }
 }

@@ -327,8 +327,14 @@
         p.total + " of " + p.total + ' steps. <a href="lessons/07-recap.html#the-whole-picture">Re-read the recap</a>.</span></div>';
     }
 
+    var lastPart = null;
     for (var i = 0; i < course.units.length; i++) {
       var u = course.units[i], up = p.byUnit[u.id] || { done: 0, total: u.steps.length };
+      if (u.part && u.part !== lastPart) {
+        lastPart = u.part;
+        html += '<div class="outline-part">' +
+          (u.part === "I" ? "Part I · The fundamentals" : "Part II · The AWS guide") + "</div>";
+      }
       var pct = up.total ? Math.round((up.done / up.total) * 100) : 0;
       var done = up.done === up.total && up.total > 0;
       html += '<section class="unit-card' + (done ? " is-done" : "") + '">' +

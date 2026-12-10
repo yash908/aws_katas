@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 5 — TLS without the mystique</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body data-page="lessons/fund-05-tls.html" data-root="../">
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Unit 05 · Part I: Fundamentals</div>
+
+  <h1 id="tls-without-the-mystique">TLS without the mystique</h1>
+  <p class="lede">
+    TLS is three promises and a handshake. Every failure you will meet is one of: the certificate
+    is not valid for this name, it is not valid at this time, the chain is incomplete, or the two
+    sides cannot agree on a protocol. All four are visible in one command.
+  </p>
+
+  <h2 id="what-tls-promises">What TLS actually promises</h2>
+  <ul>
+    <li><strong>Confidentiality</strong> — nobody on the path can read the bytes.</li>
+    <li><strong>Integrity</strong> — nobody can change them without detection.</li>
+    <li><strong>Identity</strong> — the server holds a certificate proving it controls the name you asked for.</li>
+  </ul>
+  <p>
+    It does <em>not</em> promise the server is up, fast, or authorised to do what you asked. A 503
+    over a perfect TLS connection is entirely normal. Confusing "the certificate is fine" with "the
+    service is fine" is a common way to lose an hour.
+  </p>
+
+  <h2 id="the-handshake-and-sni">The handshake, SNI, and the part everyone forgets</h2>
+  <p>
+    The client opens with a <strong>ClientHello</strong> containing the name it wants
+    (<strong>SNI</strong>), the protocols it speaks (<strong>ALPN</strong>, e.g. <code>h2</code> and
+    <code>http/1.1</code>), and a list of cipher suites. The server answers with its certificate and
+    key-exchange material; both derive the same session keys; then HTTP begins.
+  </p>
+  <p>
+    SNI is why one load balancer can host a hundred certificates: it picks the certificate from the
+    name in the ClientHello, before any HTTP request exists. It is also why an IP-only client
+    (or an old client that does not send SNI) gets the default certificate and a hostname mismatch.
+  </p>
+  <div class="callout">
+    <p><strong>TLS 1.3</strong> cut a round trip out of the handshake and removed most of the
+    configuration knobs. If a client and server "cannot agree", the answer is usually a version or
+    cipher mismatch, not a certificate problem — and the error says so if you read it.</p>
+  </div>
+
+  <h2 id="chain-of-trust">Chain of trust, expiry and rotation</h2>
+  <p>
+    A certificate is trusted because it chains to a root in the client's trust store, through one or
+    more intermediates. Servers must send the intermediates; clients already have the roots. A chain
+    that is missing the intermediate works in browsers that cache it and fails in a fresh container —
+    which is exactly why "it works in my browser" is not evidence.
+  </p>
+  <p>
+    Expiry is data, not an event. Every certificate has a <code>notAfter</code>; the only question is
+    whether something renews it before then. Our own channels run a certificate-expiry bot for a
+    reason, and the threads it produces are the best argument for automating renewal rather than
+    remembering it.
+  </p>
+
+  <h2 id="four-failures">Four TLS failures and what they mean</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Error</th><th>What it actually says</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td><code>certificate has expired</code></td><td>The clock is past <code>notAfter</code></td><td>Renew and reload; check the whole chain, not just the leaf</td></tr>
+      <tr><td><code>hostname mismatch</code></td><td>The certificate's names do not include the SNI you sent</td><td>Correct the certificate's SAN list, or the name the client asks for</td></tr>
+      <tr><td><code>unable to get local issuer certificate</code></td><td>The server did not send an intermediate</td><td>Serve the full chain</td></tr>
+      <tr><td><code>protocol version</code> / <code>no shared cipher</code></td><td>The two sides have no version or suite in common</td><td>Align the TLS policy; usually an old client or a hardened server</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="inspecting-a-handshake">Inspecting a handshake</h2>
+  <pre><code>$ openssl s_client -connect api.example.com:443 -servername api.example.com -showcerts &lt;/dev/null
+$ echo | openssl s_client -connect api.example.com:443 -servername api.example.com 2>/dev/null \
+    | openssl x509 -noout -subject -issuer -dates
+$ curl -v https://api.example.com 2&gt;&amp;1 | grep -E "subject:|issuer:|expire|SSL"</code></pre>
+  <p>
+    The <code>-servername</code> flag matters: without it, you get the default certificate and often a
+    misleading mismatch. If you are testing a service behind a load balancer, test the name, not the IP.
+  </p>
+
+  <h3 id="check-yourself">Check yourself</h3>
+  <div class="card quiz" data-answer="2">
+    <p class="q">1. A service works in a browser but a new container fails with "unable to get local issuer certificate". Why?</p>
+    <div class="opts">
+      <button>The container's clock is wrong</button>
+      <button>The certificate is expired</button>
+      <button>The server is not sending the intermediate certificate, and the browser had it cached</button>
+    </div>
+    <p class="explain">Browsers cache intermediates. A fresh trust store does not, so an incomplete chain fails only in new clients — a classic "works on my machine".</p>
+  </div>
+  <div class="card quiz" data-answer="0">
+    <p class="q">2. You connect by IP and get a hostname mismatch. What is the most likely cause?</p>
+    <div class="opts">
+      <button>No SNI was sent, so the server chose its default certificate</button>
+      <button>The certificate has expired</button>
+      <button>The server requires mutual TLS</button>
+    </div>
+    <p class="explain">Without SNI the server cannot know which name you meant and falls back to the default certificate, which may not cover the IP or the name you expected.</p>
+  </div>
+
+  <div class="pager">
+    <a href="fund-04-tcp.html"><small>Back</small>← Unit 4: TCP, the part that bites</a>
+    <a class="next" href="fund-06-http.html"><small>Next</small>Unit 6: HTTP at the edge →</a>
+  </div>
+
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="../assets/nav.js"></script>
+<script src="../assets/course-data.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

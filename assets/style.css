@@ -147,6 +147,16 @@ header.site {
 .tree-root svg { flex: none; color: var(--ink); }
 .tree-root__meta { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--muted); }
 
+.outline-part {
+  margin: 26px 0 10px; font-size: 11px; font-weight: 700; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--muted);
+}
+.outline-part:first-child { margin-top: 0; }
+.side-part {
+  margin: 14px 0 2px; padding-top: 10px; border-top: 1px solid var(--line-soft);
+  font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+}
+.course > .side-part:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .course {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   margin: 12px -6px 14px 0; padding-right: 6px; scrollbar-width: thin;
