@@ -15,16 +15,17 @@
 
   <h1 id="packets-paths-and-nat">Packets, paths and NAT</h1>
   <p class="lede">
-    A packet carries five numbers that identify a conversation. Everything a firewall, a router or a
-    NAT gateway does is decide whether to forward it and what to rewrite. Once you can read those
-    five numbers, "the network" stops being a rumour.
+    A packet carries five numbers that identify a conversation, and an address that is often not the
+    address the sender believes it has. Everything a router, a firewall or a NAT gateway does is
+    decide whether to forward that packet and what to rewrite. This is the unit where "the network"
+    stops being a rumour — including the part most guides skip: which address you actually egress from.
   </p>
 
   <h2 id="five-tuple">Five numbers identify a connection</h2>
   <p>
     Source address, source port, destination address, destination port, protocol. That five-tuple is
-    what every device on the path uses to decide what this packet belongs to. A server does not
-    accept "a connection from an IP" — it accepts a socket, and a socket is half of a tuple.
+    what every device on the path uses to decide what this packet belongs to. A server does not accept
+    "a connection from an IP" — it accepts a socket, and a socket is one half of a tuple.
   </p>
   <pre><code>$ ss -tn
 State   Recv-Q Send-Q  Local Address:Port      Peer Address:Port
@@ -32,8 +33,15 @@ ESTAB   0      0       10.20.4.18:5432         10.20.9.7:51422
 ESTAB   0      0       10.20.4.18:443          203.0.113.9:49812</code></pre>
   <p>
     The peer port is <strong>ephemeral</strong>: the kernel picked it from a range (typically
-    32768–60999) when the client called <code>connect()</code>. That range is finite, and running out
-    of it is one of the most misdiagnosed failures in this whole course.
+    32768–60999) when the client called <code>connect()</code>. Ports exist so one machine can hold
+    many conversations at once — the address identifies the host, the port identifies which program
+    on it. That range is finite, and running out of it is one of the most misdiagnosed failures in
+    this course.
+  </p>
+  <p>
+    The tuple also explains why a NAT is not transparent to the receiver: the server on the other side
+    sees the <em>rewritten</em> tuple, not yours. Two different clients behind the same NAT are
+    distinguished only by port, which is why the port range is a shared, exhaustible resource.
   </p>
 
   <h2 id="how-a-host-decides">How a host decides where to send</h2>
@@ -54,11 +62,40 @@ $ ip neigh show 10.20.0.1
     are just a timeout.</p>
   </div>
 
+  <h3 id="the-four-addresses-you-will-meet">The four addresses you will meet</h3>
+  <p>
+    "What is my IP?" is the wrong question until you say <em>where</em>. A service can have four
+    different addresses at once, and each one answers a different question. This is the single most
+    useful table in the AWS half of this course.
+  </p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Address</th><th>Who sees it</th><th>Changes when…</th><th>Why it exists</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Private IP</strong></td><td>Everything inside the VPC</td><td>The instance is replaced (unless you pinned it)</td><td>Stable internal identity without wasting public addresses</td></tr>
+      <tr><td><strong>Public IP</strong></td><td>The internet</td><td><strong>Every stop and start</strong></td><td>Temporary inbound/outbound reachability for a public subnet resource</td></tr>
+      <tr><td><strong>Elastic IP</strong></td><td>The internet</td><td>Only when you move it yourself</td><td>A static address you own, so DNS and partner allowlists can survive replacement</td></tr>
+      <tr><td><strong>NAT EIP</strong></td><td>The internet, on behalf of private subnets</td><td>When the NAT gateway is replaced</td><td>One stable egress identity for many private resources</td></tr>
+    </tbody>
+  </table></div>
+  <p>
+    A public IP is convenient and forgettable; an Elastic IP is an asset with an owner. That difference
+    is why a "just restart it" fix turns into a partner ticket: the instance came back with a new
+    public address, and the allowlist still points at the old one. An EIP is free while attached to a
+    running resource and billed while it is idle — the bill is the reminder that you own a scarce
+    address.
+  </p>
+  <div class="callout warn">
+    <p><strong>Egress identity is not the same as ingress identity.</strong> A private service has no
+    public address at all; the internet sees its <em>NAT gateway's</em> EIP. Every allowlist request
+    from a partner is about that address, and replacing a NAT gateway changes it.</p>
+  </div>
+
   <h2 id="nat-and-ports">NAT: one public address, many conversations</h2>
   <p>
-    A NAT gateway (or any NAT) rewrites the source address and port on the way out, remembers the
-    mapping, and rewrites the reply on the way back. That is why a private instance can reach the
-    internet without a public address, and why the internet cannot start a conversation with it.
+    A NAT rewrites the source address and port on the way out, remembers the mapping, and rewrites the
+    reply on the way back. That is why a private instance can reach the internet without a public
+    address, and why the internet cannot start a conversation with it: there is no mapping until the
+    inside opened one.
   </p>
   <div class="card">
     <svg class="topology" viewBox="0 0 860 190" role="img" aria-label="NAT rewrites a private source address and port to a public address and a new port, and remembers the mapping for the reply">
@@ -69,41 +106,68 @@ $ ip neigh show 10.20.0.1
       </defs>
       <rect class="node-box" x="20" y="60" width="180" height="70"></rect>
       <text x="38" y="84">10.20.4.18:51422</text><text class="sub" x="38" y="104">task, private subnet</text>
-
       <rect class="node-box" x="330" y="60" width="200" height="70"></rect>
       <text x="348" y="84">NAT 203.0.113.7</text><text class="sub" x="348" y="104">remembers 51422 → 40211</text>
-
       <rect class="node-box" x="660" y="60" width="180" height="70"></rect>
       <text x="678" y="84">203.0.113.7:40211</text><text class="sub" x="678" y="104">what the world sees</text>
-
       <line class="edge" x1="200" y1="95" x2="330" y2="95" marker-end="url(#arrow)"></line>
       <line class="edge" x1="530" y1="95" x2="660" y2="95" marker-end="url(#arrow)"></line>
       <text class="lbl" x="212" y="85">source rewritten</text>
       <text class="lbl" x="542" y="85">same mapping</text>
     </svg>
   </div>
+
+  <h3 id="the-nat-gateway-as-an-object">The NAT gateway as an object</h3>
   <p>
-    Two operational consequences follow. First, every service behind that NAT appears to the internet
-    as the <em>same few addresses</em> — which is why partners ask you to allowlist them, and why
-    blocking a NAT address can take out an entire environment. Second, the NAT has a finite mapping
-    table; when it fills, new connections are dropped or reset.
+    A NAT gateway is a managed device that lives in <strong>one subnet, in one availability zone</strong>,
+    and needs an Elastic IP. Those two facts explain almost every operational surprise it causes:
   </p>
-  <div class="callout warn">
-    <p><strong>Real pattern:</strong> a service that works from a laptop and fails inside a VPC is
-    often not "firewalled" — its egress address changed. Our channels are full of NAT-IP allowlist
-    requests for exactly this reason, from identity providers to log pipelines.</p>
+  <ul>
+    <li><strong>It is per-AZ.</strong> If the AZ fails, its NAT fails with it. A private subnet whose
+      route points at that NAT loses the internet even though the application is healthy. The standard
+      shape is one NAT per AZ, and a route table per AZ pointing at the local one.</li>
+    <li><strong>It has a fixed egress identity.</strong> The EIP attached to it is what partners see.
+      Replacing the NAT (or the EIP) silently changes your source address; allowlists on the other side
+      do not follow.</li>
+    <li><strong>Its port allocation is finite.</strong> A NAT gateway supports a limited number of
+      simultaneous connections to a single destination — roughly 55,000 — because it must keep a
+      mapping per flow. A client that opens connections and never reuses them can exhaust that
+      allocation while CPU and bandwidth look idle.</li>
+    <li><strong>It scales in bursts, and it costs per hour and per gigabyte.</strong> That is why
+      pulling container images or shipping logs through it shows up on a bill, and why VPC endpoints
+      exist for services that do not need the public internet.</li>
+  </ul>
+  <p>
+    None of that is visible in a route table. The route says "send <code>0.0.0.0/0</code> here"; the
+    object behind it is a per-AZ appliance with an identity, a connection table and a price.
+  </p>
+  <div class="callout">
+    <p><strong>Real pattern:</strong> a service works from a laptop and fails inside a VPC because its
+    egress address changed. Our channels are full of NAT-IP allowlist requests for exactly this reason,
+    from identity providers to log pipelines. If you cannot name your egress EIP, you cannot debug half
+    of those threads.</p>
   </div>
 
   <h2 id="stateful-and-stateless">Stateful and stateless firewalls</h2>
+  <p>
+    Both controls filter the same five-tuple, and they differ in one decisive way: whether the device
+    remembers the connection.
+  </p>
   <div class="table-wrap"><table>
     <thead><tr><th></th><th>Security group</th><th>Network ACL</th></tr></thead>
     <tbody>
-      <tr><td>State</td><td>Stateful: the reply is automatically allowed</td><td>Stateless: both directions need rules</td></tr>
-      <tr><td>Applies to</td><td>The resource's interface</td><td>The whole subnet</td></tr>
-      <tr><td>Rule style</td><td>Allow only</td><td>Allow and deny, evaluated in number order</td></tr>
-      <tr><td>Classic failure</td><td>Egress rule missing, so the request goes and the reply is dropped</td><td>Inbound allowed on 443 but outbound ephemeral range blocked</td></tr>
+      <tr><td>State</td><td>Stateful: the reply is allowed automatically</td><td>Stateless: both directions need rules</td></tr>
+      <tr><td>Applies to</td><td>The resource's network interface</td><td>The whole subnet</td></tr>
+      <tr><td>Rule style</td><td>Allow only; all rules evaluated together</td><td>Allow and deny; evaluated in number order, first match wins</td></tr>
+      <tr><td>Classic failure</td><td>A missing egress rule: the request leaves and the reply is dropped</td><td>Inbound 443 allowed, outbound ephemeral range blocked</td></tr>
     </tbody>
   </table></div>
+  <p>
+    The evaluation order matters when you debug. A security group cannot "deny" — if no rule matches,
+    the packet is dropped, and adding a broader allow later can mask the real one. A NACL evaluates
+    numbered rules until one matches, so a low-numbered deny silently beats a later allow; when
+    something is blocked despite an "allow all" at 200, look at rule 90.
+  </p>
   <p>
     If inbound works and replies vanish, the first question is which of these two is in the path.
     The symptoms are identical; the fix is not.
@@ -118,10 +182,13 @@ $ ip neigh show 10.20.0.1
   </p>
   <p>
     The signature is distinctive: <code>ping</code> works, <code>curl</code> hangs after the TCP
-    handshake, or a TLS handshake stalls when the certificate chain is large. Test it directly:
+    handshake, or a TLS handshake stalls when the certificate chain is large. Test it directly, and
+    remember the common fix is clamping the TCP maximum segment size on the path:
   </p>
   <pre><code>$ ping -c 2 -M do -s 1472 example.com   # 1472 + 28 = 1500
-$ tracepath example.com | tail -4</code></pre>
+$ tracepath example.com | tail -4
+# on a router/proxy: iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN \
+#   -j TCPMSS --clamp-mss-to-pmtu</code></pre>
 
   <h2 id="what-a-capture-shows">What a packet capture can and cannot tell you</h2>
   <p>
@@ -132,6 +199,11 @@ $ tracepath example.com | tail -4</code></pre>
   </p>
   <pre><code>$ tcpdump -ni any 'host 172.16.243.202 and tcp port 443' -c 20
 $ tcpdump -ni any 'tcp[tcpflags] &amp; (tcp-syn|tcp-rst) != 0'</code></pre>
+  <p>
+    Capture on both sides when you can. If the client shows SYNs and the server shows nothing, the
+    packet died in between — or the client never actually sent it. If both sides show the handshake
+    and only the application does not answer, you are no longer debugging the network.
+  </p>
   <div class="callout">
     <p><strong>The case this unit was written from:</strong> a team captured traffic on every instance
     and found nothing useful; the upstream could not find the successful requests either. The bug was
@@ -140,24 +212,34 @@ $ tcpdump -ni any 'tcp[tcpflags] &amp; (tcp-syn|tcp-rst) != 0'</code></pre>
   </div>
 
   <h3 id="check-yourself">Check yourself</h3>
-  <div class="card quiz" data-answer="0">
-    <p class="q">1. Inbound HTTPS works, but the replies never arrive. Which is the most likely misconfiguration?</p>
+  <div class="card quiz" data-answer="1">
+    <p class="q">1. A private service calls a partner API. The partner allowlists an address that no longer works after a NAT replacement. What changed?</p>
     <div class="opts">
-      <button>A stateless ACL that blocks the outbound ephemeral port range</button>
-      <button>A security group that needs an inbound rule for the reply port</button>
-      <button>DNS returning the wrong address</button>
+      <button>The service's private IP</button>
+      <button>The NAT gateway's Elastic IP</button>
+      <button>The partner's DNS record</button>
     </div>
-    <p class="explain">Security groups are stateful, so replies are automatic. ACLs are stateless, so the return traffic must be explicitly allowed.</p>
+    <p class="explain">The partner sees the NAT's EIP. Replacing the NAT changes it unless the EIP was reserved and reattached.</p>
   </div>
   <div class="card quiz" data-answer="2">
-    <p class="q">2. <code>ping</code> succeeds but HTTPS stalls right after the handshake starts. What should you suspect?</p>
+    <p class="q">2. Inbound 443 is allowed by a security group and a NACL, but replies never arrive. What is the most likely cause?</p>
     <div class="opts">
-      <button>DNS resolution is slow</button>
-      <button>The server's certificate is expired</button>
-      <button>An MTU problem, with ICMP "fragmentation needed" being dropped</button>
+      <button>The security group needs an outbound reply rule</button>
+      <button>The NACL needs an inbound reply rule</button>
+      <button>The NACL's outbound rules block the ephemeral port range</button>
     </div>
-    <p class="explain">Small packets pass and large ones vanish — the classic PMTU black hole. An expired certificate fails with a clear TLS error, not a stall.</p>
+    <p class="explain">Security groups are stateful. NACLs are stateless, so return traffic needs an explicit outbound rule for 1024–65535.</p>
   </div>
+
+  <details class="sayback">
+    <summary>Say it back — three questions</summary>
+    <ol>
+      <li>Why does a private service appear to the internet as the NAT gateway's address, and when does that address change?</li>
+      <li>A security group allows 443 inbound but replies never arrive. Which control could explain it, and why?</li>
+      <li>What would a packet capture show if the client is out of ephemeral ports?</li>
+    </ol>
+    <p class="small muted">If you can answer without scrolling up, this unit did its job.</p>
+  </details>
 
   <div class="pager">
     <a href="fund-02-dns.html"><small>Back</small>← Unit 2: DNS from the root down</a>

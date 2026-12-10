@@ -138,6 +138,15 @@ $ mtr --tcp --port 443 --report api.example.com</code></pre>
     <p class="explain">Connect time covers the TCP handshake. High connect with fast TLS and fast first byte points at reachability or the listener, not the app.</p>
   </div>
 
+  <details class="sayback">
+    <summary>Say it back — three questions</summary>
+    <ol>
+      <li>What exactly does a client exhaust when it opens a new connection per request?</li>
+      <li>Why can retransmits appear when the network is healthy?</li>
+      <li>Which single command separates DNS, TCP, TLS and server time for one request?</li>
+    </ol>
+  </details>
+
   <div class="pager">
     <a href="fund-03-packets.html"><small>Back</small>← Unit 3: Packets, paths and NAT</a>
     <a class="next" href="fund-05-tls.html"><small>Next</small>Unit 5: TLS without the mystique →</a>

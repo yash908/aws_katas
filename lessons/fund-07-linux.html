@@ -49,6 +49,13 @@ procs -----------memory---------- ---swap-- -----io---- --system-- ------cpu----
   <pre><code>$ cat /sys/fs/cgroup/cpu.max            # e.g. 200000 100000 = 2 CPUs
 $ cat /sys/fs/cgroup/cpu.stat           # nr_throttled / throttled_usec
 $ top -b -n1 | head -12</code></pre>
+  <p>
+    The quota is enforced over a period, not continuously. A limit of <code>200000 100000</code> means
+    two CPU-seconds per 100 ms period — two cores' worth — but it is handed out in 100 ms slices. A
+    burst that needs three cores for 60 ms gets paused for the rest of the period, then resumed. That
+    is why a service can show 40% average CPU and still be throttled, and why <code>throttled_usec</code>
+    divided by <code>nr_periods</code> is a better latency predictor than utilisation.
+  </p>
   <div class="callout">
     <p><strong>Throttling looks like a slow application, not a busy one.</strong> If <code>nr_throttled</code>
     climbs while CPU utilisation sits below the limit, the process is being paused in slices — latency
@@ -66,11 +73,36 @@ $ top -b -n1 | head -12</code></pre>
   <pre><code>$ free -m
 $ cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max
 $ dmesg -T | grep -i -E "killed process|oom" | tail -5</code></pre>
+  <h3 id="leak-or-fragmentation">Is it a leak, or just fragmentation?</h3>
   <p>
-    Long-running services that grow with uptime are often not leaking in the application sense:
-    glibc creates per-thread malloc arenas, and memory can fragment across them. Setting
-    <code>MALLOC_ARENA_MAX</code> (or switching to jemalloc) is a real fix our engineers have reached
-    for, precisely because RSS grew while the heap looked stable.
+    An <strong>arena</strong> is a pool of memory that a thread allocates from without contending with
+    every other thread. glibc creates up to eight arenas per core by default, and each one holds onto
+    freed memory instead of returning it to the kernel immediately. On a service with many threads,
+    RSS can climb to several gigabytes while the live heap is a few hundred megabytes — that is
+    fragmentation, not a leak.
+  </p>
+  <p>
+    Three observations separate the two:
+  </p>
+  <ul>
+    <li><strong>RSS grows but live objects do not.</strong> A heap profile (or <code>jmap</code>,
+      <code>pprof</code>, <code>tracemalloc</code>) shows a stable live set while RSS climbs.</li>
+    <li><strong>It plateaus.</strong> Fragmentation settles at a high-water mark; a leak keeps climbing
+      until the OOM killer intervenes.</li>
+    <li><strong>It correlates with thread count, not traffic.</strong> More threads, more arenas, more
+      retained space — independent of request rate.</li>
+  </ul>
+  <p>
+    Setting <code>MALLOC_ARENA_MAX</code> (commonly 2) or switching to jemalloc caps the per-thread
+    pools. It trades a little allocator contention for a much smaller and more predictable RSS. Our
+    engineers have reached for exactly this when a Python service's memory grew with uptime and the
+    heap looked clean.
+  </p>
+  <p>
+    Page cache is the third confusing number. Cached file pages are reclaimable, so a machine showing
+    90% in <code>buff/cache</code> and little <em>free</em> is healthy; read the <code>available</code>
+    column, not <code>free</code>, and read the cgroup's <code>memory.current</code> when the process
+    runs in a container with a limit.
   </p>
 
   <h2 id="file-descriptors">Everything is a file descriptor</h2>
@@ -133,6 +165,15 @@ $ iostat -xz 1 3           # %util and await, if sysstat is installed</code></pr
     </div>
     <p class="explain">Throttling pauses work while utilisation stays under the quota, producing latency spikes with no CPU graph to match.</p>
   </div>
+
+  <details class="sayback">
+    <summary>Say it back — three questions</summary>
+    <ol>
+      <li>How can a process be throttled while its average CPU is well under the limit?</li>
+      <li>What three observations distinguish fragmentation from a leak?</li>
+      <li>Which file do you read to confirm the kernel killed your process, and what does the line say?</li>
+    </ol>
+  </details>
 
   <div class="pager">
     <a href="fund-06-http.html"><small>Back</small>← Unit 6: HTTP at the edge</a>

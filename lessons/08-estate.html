@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 17 — The rest of the estate</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body data-page="lessons/08-estate.html" data-root="../">
+<header class="site"><nav class="nav" id="site-nav"></nav></header>
+
+<main>
+  <div class="crumbs">Unit 17 · Part II: The AWS guide</div>
+
+  <h1 id="the-rest-of-the-estate">The rest of the estate</h1>
+  <p class="lede">
+    Four pieces appear in almost every real incident thread and were not in the first sixteen units:
+    a Lambda that cannot reach the internet, a service that should not be going through a NAT at all,
+    a CDN that hides where the origin really is, and a load balancer that keeps its IP while an ALB
+    does not. Each one is a consequence of the fundamentals, not a new subject.
+  </p>
+
+  <h2 id="lambda-in-a-vpc">Lambda in a VPC: the timeout with no error</h2>
+  <p>
+    A Lambda function normally runs outside your VPC with internet access. When you attach it to a VPC
+    — because it must reach a private database — the platform gives it an elastic network interface in
+    your subnets. From that moment the function has exactly the network a private instance has:
+    private addresses only, no public IP, and no route to the internet unless its subnets route
+    <code>0.0.0.0/0</code> to a NAT gateway.
+  </p>
+  <p>
+    This is the most common Lambda incident there is. The function worked in dev, moved into the VPC to
+    reach RDS, and now every call to a public API times out with no HTTP status at all. Nothing is
+    wrong with the code: the request never left the VPC.
+  </p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>Timeout calling a public API, no error body</td><td>VPC-attached function with no NAT route</td><td>Add a NAT route, or move the call behind a VPC endpoint</td></tr>
+      <tr><td>Slow first invocation, then normal</td><td>The ENI attach is lazy; the first call in a subnet pays for it</td><td>Expected; pre-provision concurrency if it matters</td></tr>
+      <tr><td>Cannot resolve a private name</td><td>The function uses the VPC resolver; the zone may not be associated with that VPC</td><td>Associate the private hosted zone with the function's VPC</td></tr>
+      <tr><td>Works until the NAT is replaced</td><td>The NAT's EIP changed; a partner allowlist still has the old one</td><td>Reserve the EIP before replacing, or update the allowlist in the same change</td></tr>
+    </tbody>
+  </table></div>
+  <p>
+    The mental model is exactly the one from Unit 3: a Lambda in a VPC is a private host with an ENI.
+    Ask what its route table says and which resolver it uses, and the mystery disappears.
+  </p>
+
+  <h2 id="private-link-and-endpoints">Endpoints and PrivateLink: not going through the NAT at all</h2>
+  <p>
+    A NAT gateway is convenient and metered: you pay per hour and per gigabyte, and every call to S3 or
+    a log pipeline shares its connection table. AWS offers two ways to avoid it:
+  </p>
+  <ul>
+    <li><strong>Gateway endpoints</strong> (S3, DynamoDB) — a route-table entry with a prefix list.
+      Traffic goes to the service over private addressing, no ENI, no per-hour charge. This is the cheap
+      fix for image pulls and log shipping.</li>
+    <li><strong>Interface endpoints / PrivateLink</strong> — an ENI with a private IP in your subnet,
+      plus private DNS so the normal service name resolves to it. Works for most AWS APIs and for
+      partner services published through PrivateLink. It is an hourly cost per endpoint and per AZ,
+      which is why a service with many endpoints can cost more than the NAT it replaced.</li>
+  </ul>
+  <p>
+    The design question is not "endpoint or NAT" but "which traffic is worth a private path". Database
+    and object-storage traffic is high volume and predictable — endpoints pay for themselves. Occasional
+    calls to a public API are fine through the NAT, as long as the EIP is reserved and documented.
+  </p>
+  <div class="callout">
+    <p><strong>PrivateLink is also how a partner reaches you.</strong> A SaaS vendor can publish an
+    endpoint service in their VPC; you create an interface endpoint in yours. No public address, no
+    allowlist exchange, no VPN. The trade is that the endpoint lives in specific subnets and AZs.</p>
+  </div>
+
+  <h2 id="cloudfront-at-the-edge">CloudFront: a DNS and TLS layer with a cache in front</h2>
+  <p>
+    A CDN is easiest to understand as three layers in front of your origin: <strong>anycast</strong>
+    routing (the same IP, served from the nearest edge), <strong>TLS termination at the edge</strong>
+    (the certificate your users see is the edge's, not the origin's), and a <strong>cache</strong> keyed
+    by whatever you tell it to key on — host, path, selected headers, cookies and query strings.
+  </p>
+  <p>
+    Two operational consequences follow. First, the origin sees the edge's addresses, not the client's,
+    so origin allowlists must include CloudFront's ranges and your application must read
+    <code>X-Forwarded-For</code> for the real client. Second, a cached response is not your application:
+    if a page is personalised via a cookie or a header and the cache key ignores it, users see each
+    other's data. Most "the CDN is broken" incidents are cache-key incidents.
+  </p>
+  <table>
+    <thead><tr><th>What you see</th><th>What it usually means</th></tr></thead>
+    <tbody>
+      <tr><td>504 from the edge</td><td>The origin did not answer within the origin timeout — the edge is reporting, not causing</td></tr>
+      <tr><td>Stale content after a deploy</td><td>The object's TTL has not expired and no invalidation was requested</td></tr>
+      <tr><td>Some users see the wrong account</td><td>The cache key omits a cookie or header that identifies the account</td></tr>
+      <tr><td>TLS works at the edge, fails at the origin</td><td>The edge-to-origin connection uses its own certificate and protocol policy</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="nlb-versus-alb">NLB: when the IP address is the contract</h2>
+  <p>
+    An ALB is a DNS name whose addresses change; that is fine for browsers, and fatal for partners who
+    allowlist you by IP. A Network Load Balancer gives you one static IP per AZ, preserves the client's
+    source address, and forwards TCP without understanding HTTP. That makes it the right choice when:
+  </p>
+  <ul>
+    <li>A partner or a firewall must allowlist a fixed address.</li>
+    <li>The protocol is not HTTP (MQTT, plain TCP, database proxies).</li>
+    <li>You need the client IP at the server without trusting a header.</li>
+    <li>You need TLS passthrough rather than termination.</li>
+  </ul>
+  <p>
+    The cost is that an NLB cannot route by path, cannot check a status code, and cannot rewrite
+    headers. If you need both, the common shape is NLB in front of ALB — static addresses outside, HTTP
+    routing inside — or NLB in front of nginx, as in the load-test case in Unit 6.
+  </p>
+
+  <h2 id="choosing-the-right-path">Choosing the right path</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>If the traffic is…</th><th>Use</th><th>Because</th></tr></thead>
+    <tbody>
+      <tr><td>Inbound HTTP from the internet</td><td>ALB (+ WAF)</td><td>Path routing, TLS termination, status-aware health checks</td></tr>
+      <tr><td>Inbound TCP or a fixed IP contract</td><td>NLB</td><td>Static IPs, source preservation, no HTTP parsing</td></tr>
+      <tr><td>Private to an AWS service, high volume</td><td>Gateway endpoint</td><td>No NAT cost, no public path</td></tr>
+      <tr><td>Private to an AWS or partner service, per-AZ</td><td>Interface endpoint / PrivateLink</td><td>Private DNS, no allowlists, per-endpoint cost</td></tr>
+      <tr><td>Private outbound to the public internet</td><td>NAT gateway per AZ</td><td>Stable egress identity, survives single-AZ design</td></tr>
+      <tr><td>Static content to a global audience</td><td>CloudFront</td><td>Edge TLS, caching, origin hiding</td></tr>
+      <tr><td>A function that needs a private database</td><td>Lambda in a VPC + endpoints</td><td>No public IP; endpoints avoid the NAT for AWS APIs</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small muted">
+    Still deliberately out of scope: S3 as a subject of its own, KMS key policies, IPv6 addressing,
+    Direct Connect and BGP. They are each a unit, and none of them is needed to read the incidents this
+    course was built from.
+  </p>
+
+  <details class="sayback">
+    <summary>Say it back — three questions</summary>
+    <ol>
+      <li>Why does a VPC-attached Lambda time out when calling a public API, and what are the two fixes?</li>
+      <li>When is a gateway endpoint enough, and when do you need an interface endpoint?</li>
+      <li>Why does an ALB break a partner's IP allowlist while an NLB does not?</li>
+    </ol>
+  </details>
+
+  <div class="pager">
+    <a href="06-simulator.html"><small>Back</small>← Unit 16: Packet simulator</a>
+    <a class="next" href="07-recap.html"><small>Next</small>Unit 18: Recap and self-check →</a>
+  </div>
+
+</main>
+
+<footer class="site">AWS Field Guide — offline learning site. Values genericized; not affiliated with Amazon Web Services.</footer>
+<script src="../assets/nav.js"></script>
+<script src="../assets/course-data.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

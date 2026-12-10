@@ -173,6 +173,15 @@ $ cat /etc/resolv.conf | grep -E "nameserver|search"</code></pre>
     <p class="explain">A trace that reaches the TLD but never gets a referral to an authoritative server usually means the delegation points at nameservers that are down, wrong, or not authoritative for the zone.</p>
   </div>
 
+  <details class="sayback">
+    <summary>Say it back — three questions</summary>
+    <ol>
+      <li>Who does the walking in a recursive lookup, and who only refers?</li>
+      <li>Why can a record change take longer than its TTL to take effect everywhere?</li>
+      <li>Why is the same hostname allowed to resolve differently inside a VPC and on your laptop?</li>
+    </ol>
+  </details>
+
   <div class="pager">
     <a href="fund-01-wire.html"><small>Back</small>← Unit 1: The wire underneath</a>
     <a class="next" href="fund-03-packets.html"><small>Next</small>Unit 3: Packets, paths and NAT →</a>
