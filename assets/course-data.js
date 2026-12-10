@@ -602,17 +602,29 @@ window.COURSE = {
     },
     {
       "id": "lab",
-      "label": "Unit 16 · Lab",
-      "title": "Break it on purpose",
+      "label": "Unit 16 · Playground",
+      "title": "Trace requests and recreate incidents",
       "page": "lessons/06-simulator.html",
-      "minutes": 6,
-      "summary": "Twelve controls, one packet. Turn one off and watch which layer stops it — the fastest way to make the four jobs instinctive.",
+      "minutes": 12,
+      "summary": "Trace browser traffic through an ALB and private subnets, then follow a private call from VPC A to VPC B through Cloud Map, Route 53, peering or Transit Gateway, and service discovery.",
       "learn": [
-        "the layer order to check when something times out",
-        "how a 503 differs from a timeout differs from refused",
-        "what each broken control actually breaks"
+        "where Route 53, the VPC, the load balancer, subnets, and RDS belong",
+        "why one unavailable AZ should not take down a multi-AZ service",
+        "how discovery, VPC-to-VPC routing, security, and return paths fail separately"
       ],
       "steps": [
+        {
+          "id": "request-path",
+          "title": "A page load is a sequence, not one hop"
+        },
+        {
+          "id": "break-it-on-purpose",
+          "title": "Break it like production"
+        },
+        {
+          "id": "private-vpc-to-vpc-calls",
+          "title": "Private VPC-to-VPC calls: discovery is not connectivity"
+        },
         {
           "id": "the-layer-order-to-check",
           "title": "The layer order to check"

@@ -6,7 +6,7 @@
       "file": "index.html",
       "role": "start",
       "title": "AWS Field Guide — start here",
-      "bytes": 9763,
+      "bytes": 9855,
       "headings": [
         {
           "level": 1,
@@ -21,7 +21,7 @@
         {
           "level": 3,
           "id": "packet-simulator",
-          "text": "Packet simulator"
+          "text": "Request playground"
         },
         {
           "level": 3,
@@ -372,7 +372,7 @@
       "file": "lessons/05-terraform.html",
       "role": "Lesson 5",
       "title": "Unit 15 — Terraform, annotated",
-      "bytes": 19927,
+      "bytes": 19938,
       "headings": [
         {
           "level": 1,
@@ -446,37 +446,122 @@
     },
     {
       "file": "lessons/06-simulator.html",
-      "role": "Lesson 6",
-      "title": "Unit 16 — Packet simulator",
-      "bytes": 7020,
+      "role": "Playground",
+      "title": "Unit 16 — Request playground",
+      "bytes": 36939,
       "headings": [
         {
           "level": 1,
-          "id": "packet-simulator-break-something-watch-where-it-stops",
-          "text": "Packet simulator: break something, watch where it stops"
+          "id": "request-playground-trace-a-page-load-and-break-it-on-purpose",
+          "text": "Request playground: trace a page load and break it on purpose"
+        },
+        {
+          "level": 2,
+          "id": "request-path",
+          "text": "A page load is a sequence, not one hop"
         },
         {
           "level": 3,
-          "id": "the-path",
-          "text": "The path"
+          "id": "where-each-part-lives",
+          "text": "Where each part lives"
         },
         {
           "level": 3,
-          "id": "the-controls",
-          "text": "Controls"
+          "id": "tiers-and-placements-are-different",
+          "text": "Tiers and placements are different"
+        },
+        {
+          "level": 2,
+          "id": "break-it-on-purpose",
+          "text": "Break it like production"
         },
         {
           "level": 3,
-          "id": "result",
-          "text": "Result"
+          "id": "incident-presets",
+          "text": "Incident presets"
+        },
+        {
+          "level": 3,
+          "id": "live-request-map",
+          "text": "Live request map"
+        },
+        {
+          "level": 3,
+          "id": "inject-a-fault",
+          "text": "Inject a fault"
+        },
+        {
+          "level": 3,
+          "id": "engineer-readout",
+          "text": "Engineer readout"
+        },
+        {
+          "level": 3,
+          "id": "request-timeline",
+          "text": "Request timeline"
+        },
+        {
+          "level": 3,
+          "id": "what-the-result-means",
+          "text": "What the result means"
+        },
+        {
+          "level": 2,
+          "id": "private-vpc-to-vpc-calls",
+          "text": "Private VPC-to-VPC calls: discovery is not connectivity"
+        },
+        {
+          "level": 3,
+          "id": "discovery-and-routing-are-separate-jobs",
+          "text": "Discovery and routing are separate jobs"
+        },
+        {
+          "level": 3,
+          "id": "peering-and-transit-gateway-at-a-glance",
+          "text": "Peering and Transit Gateway at a glance"
+        },
+        {
+          "level": 3,
+          "id": "vpc-to-vpc-incident-presets",
+          "text": "VPC-to-VPC incident presets"
+        },
+        {
+          "level": 3,
+          "id": "vpc-to-vpc-live-path",
+          "text": "Live VPC-to-VPC path"
+        },
+        {
+          "level": 3,
+          "id": "vpc-to-vpc-fault-controls",
+          "text": "Inject a VPC-to-VPC fault"
+        },
+        {
+          "level": 3,
+          "id": "vpc-to-vpc-readout",
+          "text": "Engineer readout"
+        },
+        {
+          "level": 3,
+          "id": "vpc-to-vpc-timeline",
+          "text": "Private-call timeline"
+        },
+        {
+          "level": 3,
+          "id": "vpc-to-vpc-result-guide",
+          "text": "Reading the result"
         },
         {
           "level": 2,
           "id": "the-layer-order-to-check",
           "text": "The layer order to check"
+        },
+        {
+          "level": 3,
+          "id": "check-yourself",
+          "text": "Check yourself"
         }
       ],
-      "quizzes": 0,
+      "quizzes": 1,
       "code_blocks": 0,
       "terraform_files": []
     },
@@ -484,7 +569,7 @@
       "file": "lessons/07-recap.html",
       "role": "recap",
       "title": "Unit 17 — Recap and self-check",
-      "bytes": 9828,
+      "bytes": 9839,
       "headings": [
         {
           "level": 1,
@@ -1061,7 +1146,7 @@
       "file": "reference/diagnostics.html",
       "role": "reference",
       "title": "Error diagnostics — read the failure, not the symptom",
-      "bytes": 36253,
+      "bytes": 36262,
       "headings": [
         {
           "level": 1,
@@ -1208,9 +1293,9 @@
   ],
   "totals": {
     "pages": 23,
-    "headings": 188,
-    "quizzes": 53,
+    "headings": 205,
+    "quizzes": 54,
     "code_blocks": 47,
-    "html_bytes": 261076
+    "html_bytes": 291118
   }
 }

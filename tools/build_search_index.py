@@ -107,7 +107,7 @@ ROLES = {
     "lessons/03-dns.html": "Lesson 3",
     "lessons/04-containers.html": "Lesson 4",
     "lessons/05-terraform.html": "Lesson 5",
-    "lessons/06-simulator.html": "Lesson 6",
+    "lessons/06-simulator.html": "Playground",
     "lessons/07-recap.html": "recap",
     "reference/diagnostics.html": "reference",
     "reference/secrets.html": "reference",

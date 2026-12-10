@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Unit 16 — Packet simulator</title>
+<title>Unit 16 — Request playground</title>
 <link rel="stylesheet" href="../assets/style.css">
 <script src="../assets/theme.js"></script>
 </head>
@@ -12,123 +12,538 @@
 
 <main>
   <div class="crumbs">Unit 16 · Part II: The AWS guide</div>
-  <h1 id="packet-simulator-break-something-watch-where-it-stops">Packet simulator: break something, watch where it stops</h1>
+  <h1 id="request-playground-trace-a-page-load-and-break-it-on-purpose">Request playground: trace a page load and break it on purpose</h1>
   <p class="lede">
-    One request travels across the architecture. Each control below is a real thing that can be
-    missing. Turn one off, run the trace, and see which layer stops the packet and why.
+    Follow a browser request through DNS, the VPC, an Application Load Balancer, private
+    application subnets, and the data tier. Then trace a private service call between VPCs and
+    recreate the discovery, routing, and application failures a DevOps engineer meets most often.
   </p>
 
-  <div class="card">
-    <div class="btn-row" style="margin-bottom:12px">
-      <button class="btn" id="run-trace">Run trace</button>
-      <button class="btn ghost" id="reset-all">Reset to healthy</button>
-      <span class="pill" id="status-pill">idle</span>
+  <div class="callout">
+    <p><strong>You are the engineer on call.</strong> Pick a realistic incident or turn off one
+    control yourself. Run browser traffic or a private VPC-to-VPC call, identify the first failed
+    layer, then repair the configuration and run it again.</p>
+  </div>
+
+  <h2 id="request-path">A page load is a sequence, not one hop</h2>
+  <p>
+    The browser first resolves <code>app.example.com</code>. Route&nbsp;53 returns an address for
+    the load balancer. The browser reaches that address through the Internet Gateway, completes
+    TCP and TLS, and sends an HTTP request. The load balancer selects a healthy target in a
+    private application subnet. The task may query a database before it returns the HTML. The
+    browser then requests CSS, JavaScript, and images, which can reuse the same connection.
+  </p>
+
+  <div class="grid two">
+    <div class="card">
+      <h3 id="where-each-part-lives">Where each part lives</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Part</th><th>Boundary</th><th>Job</th></tr></thead>
+        <tbody>
+          <tr><td>Route&nbsp;53</td><td>DNS service outside the VPC</td><td>Returns the name-to-endpoint mapping</td></tr>
+          <tr><td>VPC</td><td>Network container</td><td>Holds subnets, routes, gateways, and private address space</td></tr>
+          <tr><td>Internet Gateway</td><td>Attached to the VPC</td><td>Provides the public path used by internet-facing resources</td></tr>
+          <tr><td>Public subnets</td><td>One per Availability Zone</td><td>Host the internet-facing ALB nodes</td></tr>
+          <tr><td>Private application subnets</td><td>One per Availability Zone</td><td>Host ECS task network interfaces</td></tr>
+          <tr><td>Private data subnets</td><td>Separate database placement</td><td>Host the RDS interface and its Multi-AZ failover partner</td></tr>
+        </tbody>
+      </table></div>
     </div>
-    <div class="btn-row">
-      <span class="small muted nowrap" style="margin-right:4px">Presets:</span>
-      <button class="btn ghost small" data-preset="healthy">All healthy</button>
-      <button class="btn ghost small" data-preset="dns">Name does not resolve</button>
-      <button class="btn ghost small" data-preset="timeout">DNS ok, request times out</button>
-      <button class="btn ghost small" data-preset="pull">Task cannot pull image</button>
-      <button class="btn ghost small" data-preset="503">503 from the target</button>
-      <button class="btn ghost small" data-preset="peer">Private service unreachable</button>
-      <button class="btn ghost small" data-preset="return">No return path</button>
+    <div class="card">
+      <h3 id="tiers-and-placements-are-different">Tiers and placements are different</h3>
+      <p>
+        The public entry tier is the load balancer. The application tier is the ECS service. The
+        data tier is RDS. The VPC encloses those resources, and subnets describe where each
+        resource sits in an Availability Zone. Route&nbsp;53, the Internet Gateway, and the VPC
+        are infrastructure around the request, so they do not belong in a numbered application
+        tier.
+      </p>
+      <p class="small muted">
+        The live map below keeps that distinction visible. Each tier still spans at least two
+        Availability Zones, which is what allows traffic to continue when one zone is removed.
+      </p>
     </div>
   </div>
 
-  <div class="grid two" style="align-items:start">
+  <div class="callout ok">
+    <p><strong>Availability boundary:</strong> a subnet does not fail over by itself. If a zone
+    or subnet becomes unavailable, the ALB stops using targets there and continues with healthy
+    targets in the remaining zones. With no healthy targets left, the ALB returns
+    <code>503 Service Temporarily Unavailable</code>.</p>
+  </div>
+
+  <h2 id="break-it-on-purpose">Break it like production</h2>
+  <p>
+    Start with a realistic symptom. The preset changes the architecture and runs traffic, then
+    the trace shows where the request stopped. Use the toggles to build your own incident.
+  </p>
+
+  <div class="card pg-launcher">
+    <div class="pg-launcher-head">
+      <div>
+        <h3 id="incident-presets">Incident presets</h3>
+        <p class="small muted">Each preset repairs the previous scenario before injecting the selected condition.</p>
+      </div>
+      <button class="btn ghost small" type="button" id="pg-random">Random incident</button>
+    </div>
+    <div class="pg-presets" aria-label="Incident presets">
+      <button class="pg-preset" type="button" data-preset="healthy"><strong>Healthy baseline</strong><small>All three zones serve traffic.</small></button>
+      <button class="pg-preset" type="button" data-preset="zone-a"><strong>AZ A outage</strong><small>One zone disappears. The remaining zones carry the request.</small></button>
+      <button class="pg-preset" type="button" data-preset="single-az"><strong>One zone left</strong><small>Available, but the service has lost its resilience.</small></button>
+      <button class="pg-preset" type="button" data-preset="all-zones"><strong>All zones unavailable</strong><small>No healthy target remains and the ALB returns 503.</small></button>
+      <button class="pg-preset" type="button" data-preset="health"><strong>Health checks fail</strong><small>Tasks run, but the ALB removes every target.</small></button>
+      <button class="pg-preset" type="button" data-preset="task-sg"><strong>App port blocked</strong><small>The ALB cannot reach tasks on the application port.</small></button>
+      <button class="pg-preset" type="button" data-preset="listener"><strong>HTTPS listener missing</strong><small>The ALB address is reachable but port 443 has no listener.</small></button>
+      <button class="pg-preset" type="button" data-preset="alb-sg"><strong>ALB port blocked</strong><small>The edge security group drops inbound HTTPS.</small></button>
+      <button class="pg-preset" type="button" data-preset="database"><strong>Database unreachable</strong><small>The task responds with an application error.</small></button>
+      <button class="pg-preset" type="button" data-preset="dns"><strong>DNS record missing</strong><small>The browser never learns the ALB address.</small></button>
+      <button class="pg-preset" type="button" data-preset="route"><strong>Public route missing</strong><small>The address resolves, but the packet has no internet path.</small></button>
+    </div>
+  </div>
+
+  <div class="pg-workbench" style="align-items:start">
+    <div class="pg-stage card">
+      <div class="pg-runbar">
+        <div>
+          <h3 id="live-request-map">Live request map</h3>
+          <p class="small muted" id="pg-run-summary">Ready for traffic</p>
+        </div>
+        <div class="pg-run-actions">
+          <label class="pg-count" for="pg-request-count">Request volume
+            <input id="pg-request-count" type="range" min="1" max="24" value="12">
+            <output id="pg-request-count-value" for="pg-request-count">12 requests</output>
+          </label>
+          <div class="btn-row">
+            <button class="btn" type="button" id="pg-run">Run traffic</button>
+            <button class="btn ghost small" type="button" id="pg-single">Send one</button>
+            <button class="btn ghost small" type="button" id="pg-reset">Repair all</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pg-map" role="group" aria-label="Interactive request path from browser to Route 53, Internet Gateway, Application Load Balancer, private application subnets, and RDS">
+        <div class="pg-outside">
+          <article class="pg-node" id="pg-browser" data-node="browser">
+            <span class="pg-kicker">Outside AWS</span>
+            <strong>Browser</strong>
+            <small>HTTPS request</small>
+          </article>
+          <span class="pg-arrow" aria-hidden="true">→</span>
+          <article class="pg-node" id="pg-dns" data-node="dns">
+            <span class="pg-kicker">DNS</span>
+            <strong>Route 53</strong>
+            <small>app.example.com</small>
+          </article>
+          <span class="pg-arrow" aria-hidden="true">→</span>
+          <article class="pg-node" id="pg-igw" data-node="igw">
+            <span class="pg-kicker">Public path</span>
+            <strong>Internet Gateway</strong>
+            <small>attached to the VPC</small>
+          </article>
+        </div>
+
+        <div class="pg-vpc">
+          <div class="pg-vpc-head">
+            <strong>VPC</strong>
+            <span>network boundary</span>
+          </div>
+
+          <div class="pg-tier">
+            <div class="pg-tier-head"><span>Public subnet tier</span><small>internet-facing ALB</small></div>
+            <article class="pg-node pg-node--wide" id="pg-alb" data-node="alb">
+              <div class="pg-node-copy"><span class="pg-kicker">Presentation</span><strong>Application Load Balancer</strong><small>HTTPS listener and target group</small></div>
+              <div class="pg-public-zones">
+                <span class="pg-zone-chip" data-public-zone="a">AZ A</span>
+                <span class="pg-zone-chip" data-public-zone="b">AZ B</span>
+                <span class="pg-zone-chip" data-public-zone="c">AZ C</span>
+              </div>
+            </article>
+          </div>
+
+          <div class="pg-down" aria-hidden="true">↓</div>
+
+          <div class="pg-tier">
+            <div class="pg-tier-head"><span>Private application subnet tier</span><small>ECS targets</small></div>
+            <div class="pg-az-grid">
+              <article class="pg-zone" id="pg-app-a" data-app-zone="a">
+                <div class="pg-zone-head"><strong>AZ A</strong><span class="pg-zone-status">2 healthy</span></div>
+                <small class="pg-subnet">private app subnet</small>
+                <div class="pg-tasks"><span class="pg-task" id="pg-task-a-1">task 1</span><span class="pg-task" id="pg-task-a-2">task 2</span></div>
+                <span class="pg-load" data-load-zone="a">0 requests</span>
+              </article>
+              <article class="pg-zone" id="pg-app-b" data-app-zone="b">
+                <div class="pg-zone-head"><strong>AZ B</strong><span class="pg-zone-status">2 healthy</span></div>
+                <small class="pg-subnet">private app subnet</small>
+                <div class="pg-tasks"><span class="pg-task" id="pg-task-b-1">task 1</span><span class="pg-task" id="pg-task-b-2">task 2</span></div>
+                <span class="pg-load" data-load-zone="b">0 requests</span>
+              </article>
+              <article class="pg-zone" id="pg-app-c" data-app-zone="c">
+                <div class="pg-zone-head"><strong>AZ C</strong><span class="pg-zone-status">2 healthy</span></div>
+                <small class="pg-subnet">private app subnet</small>
+                <div class="pg-tasks"><span class="pg-task" id="pg-task-c-1">task 1</span><span class="pg-task" id="pg-task-c-2">task 2</span></div>
+                <span class="pg-load" data-load-zone="c">0 requests</span>
+              </article>
+            </div>
+          </div>
+
+          <div class="pg-down" aria-hidden="true">↓</div>
+
+          <div class="pg-tier">
+            <div class="pg-tier-head"><span>Private data subnet tier</span><small>Multi-AZ database</small></div>
+            <article class="pg-node pg-node--wide" id="pg-rds" data-node="database">
+              <div class="pg-node-copy"><span class="pg-kicker">Data</span><strong>Amazon RDS</strong><small>private database interface</small></div>
+              <div class="pg-db-pair"><span>primary</span><span>standby</span></div>
+            </article>
+          </div>
+        </div>
+      </div>
+
+      <div class="pg-result" id="pg-result" aria-live="polite">
+        <span class="pill" id="pg-status-pill">ready</span>
+        <div class="pg-result-code" id="pg-http">No request sent</div>
+        <p id="pg-verdict">Choose a preset or run traffic. The first failed hop will be marked in the map.</p>
+      </div>
+
+      <div class="pg-meter" aria-label="Request distribution by Availability Zone">
+        <div class="pg-meter-row"><span>AZ A</span><div><i id="pg-bar-a"></i></div><strong id="pg-count-a">0</strong></div>
+        <div class="pg-meter-row"><span>AZ B</span><div><i id="pg-bar-b"></i></div><strong id="pg-count-b">0</strong></div>
+        <div class="pg-meter-row"><span>AZ C</span><div><i id="pg-bar-c"></i></div><strong id="pg-count-c">0</strong></div>
+      </div>
+    </div>
+
+    <aside class="pg-side">
+      <div class="card">
+        <h3 id="inject-a-fault">Inject a fault</h3>
+        <p class="small muted">Checked means available. Changes apply on the next run.</p>
+        <div class="sim-controls" id="pg-controls">
+          <label class="sim-row"><span class="label">DNS record exists<small>Route&nbsp;53 returns the ALB name</small></span><span class="toggle"><input type="checkbox" data-control="dns"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Public route exists<small>0.0.0.0/0 reaches the Internet Gateway</small></span><span class="toggle"><input type="checkbox" data-control="route"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">HTTPS listener exists<small>The ALB accepts port 443</small></span><span class="toggle"><input type="checkbox" data-control="listener"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">ALB security group allows 443<small>Ingress from the public internet</small></span><span class="toggle"><input type="checkbox" data-control="albSg"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Health contract passes<small>Path, port, and status code agree</small></span><span class="toggle"><input type="checkbox" data-control="health"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Task SG allows ALB port<small>Ingress from the load balancer security group</small></span><span class="toggle"><input type="checkbox" data-control="taskSg"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Database answers<small>The task can query its data dependency</small></span><span class="toggle"><input type="checkbox" data-control="database"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">AZ A available<small>Public and private subnets remain routable</small></span><span class="toggle"><input type="checkbox" data-control="zoneA"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">AZ B available<small>Public and private subnets remain routable</small></span><span class="toggle"><input type="checkbox" data-control="zoneB"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">AZ C available<small>Public and private subnets remain routable</small></span><span class="toggle"><input type="checkbox" data-control="zoneC"><span class="track"></span></span></label>
+        </div>
+      </div>
+
+      <div class="card pg-readout">
+        <h3 id="engineer-readout">Engineer readout</h3>
+        <div class="pg-metric"><span>Healthy targets</span><strong id="pg-targets">6</strong></div>
+        <div class="pg-metric"><span>Serving zones</span><strong id="pg-serving-zones">A, B, C</strong></div>
+        <div class="pg-metric"><span>First failed layer</span><strong id="pg-first-failure">none</strong></div>
+        <div class="pg-next"><span>Check next</span><p id="pg-next-check">Run traffic to produce evidence.</p></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="grid two pv-concept-grid" style="align-items:start">
     <div class="card">
-      <h3 style="margin-top:0" id="the-path">The path</h3>
-      <svg class="topology" viewBox="0 0 950 420" role="img" aria-label="Topology from client through Route 53, load balancer, ECS tasks, ECR, CloudWatch, and peering to a service in a second VPC">
-        <defs>
-          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
-          </marker>
-        </defs>
-
-        <path id="e1" class="edge" d="M140,200 C152,200 156,110 170,110"></path>
-        <path id="e2" class="edge" d="M140,216 L170,216"></path>
-        <path id="e3" class="edge" d="M300,208 L360,208"></path>
-        <path id="e4" class="edge" d="M470,180 C510,150 552,104 600,90"></path>
-        <path id="e5" class="edge" d="M470,262 C512,292 552,334 600,330"></path>
-        <path id="e6" class="edge" d="M510,220 L600,212"></path>
-        <path id="e7" class="edge" d="M730,208 L790,208"></path>
-        <path id="e8" class="edge" d="M790,236 C710,300 560,340 470,268" stroke-dasharray="6 5"></path>
-
-        <rect id="n-client" class="node-box" x="20" y="180" width="120" height="56"></rect>
-        <text x="36" y="203">Client</text>
-        <text class="sub" x="36" y="221">browser / app</text>
-
-        <rect id="n-dns" class="node-box" x="170" y="82" width="130" height="56"></rect>
-        <text x="186" y="105">Route 53</text>
-        <text class="sub" x="186" y="123">private &amp; public zones</text>
-
-        <rect id="n-alb" class="node-box" x="170" y="180" width="130" height="56"></rect>
-        <text x="186" y="203">Load balancer</text>
-        <text class="sub" x="186" y="221">public entry point</text>
-
-        <rect id="n-ecs" class="node-box" x="360" y="172" width="150" height="76"></rect>
-        <text x="378" y="198">ECS task</text>
-        <text class="sub" x="378" y="216">private subnet</text>
-        <text class="sub" x="378" y="232">awsvpc, own IP</text>
-
-        <rect id="n-ecr" class="node-box" x="600" y="62" width="130" height="56"></rect>
-        <text x="616" y="85">ECR</text>
-        <text class="sub" x="616" y="103">container image</text>
-
-        <rect id="n-cw" class="node-box" x="600" y="302" width="130" height="56"></rect>
-        <text x="616" y="325">CloudWatch</text>
-        <text class="sub" x="616" y="343">logs &amp; metrics</text>
-
-        <rect id="n-peer" class="node-box" x="600" y="180" width="130" height="56"></rect>
-        <text x="616" y="203">VPC peering</text>
-        <text class="sub" x="616" y="221">private path</text>
-
-        <rect id="n-svc" class="node-box" x="790" y="180" width="140" height="56"></rect>
-        <text x="806" y="203">Service VPC</text>
-        <text class="sub" x="806" y="221">private service</text>
-
-        <circle id="packet" class="pkt" cx="-20" cy="-20" r="6"></circle>
-      </svg>
+      <h3 id="request-timeline">Request timeline</h3>
+      <ol class="pg-log" id="pg-log">
+        <li class="is-idle">No hops recorded yet.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3 id="what-the-result-means">What the result means</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Result</th><th>Author</th><th>What it usually proves</th></tr></thead>
+        <tbody>
+          <tr><td><code>ERR_NAME_NOT_RESOLVED</code></td><td>Browser resolver</td><td>The name is missing or the private zone is not associated correctly.</td></tr>
+          <tr><td>Timeout</td><td>Network path or firewall</td><td>A route or security group is silently dropping packets.</td></tr>
+          <tr><td><code>503</code></td><td>ALB</td><td>The ALB was reached, but its target group had no healthy targets.</td></tr>
+          <tr><td><code>500</code></td><td>Application</td><td>The task handled the request but its dependency or code failed.</td></tr>
+          <tr><td><code>200</code></td><td>Application</td><td>The request and response traversed every required layer.</td></tr>
+        </tbody>
+      </table></div>
       <p class="small muted">
-        Solid arrows are the forward path; the dashed curve is the return trip. The packet only
-        moves as far as the first broken layer allows.
+        Each zone starts with two healthy targets so the traffic split is visible. The lab uses
+        simple round-robin. A real ALB chooses among healthy targets using current load. This
+        model is for learning failure boundaries, not capacity forecasting.
       </p>
     </div>
+  </div>
 
-    <div>
-      <div class="card">
-        <h3 style="margin-top:0" id="the-controls">Controls</h3>
-        <p class="small muted" style="margin-top:0">Each toggle represents something that either exists or does not.</p>
-        <div class="sim-controls" id="controls"></div>
+  <h2 id="private-vpc-to-vpc-calls">Private VPC-to-VPC calls: discovery is not connectivity</h2>
+  <p>
+    A task in VPC&nbsp;A can call a service in VPC&nbsp;B only after several separate jobs
+    succeed. First VPC&nbsp;A must discover a private address. Then both VPCs need a route to that
+    address, the destination must allow the port, and the service must be able to reply.
+    Associating a DNS zone with two VPCs shares the name. It does not create the network path.
+  </p>
+
+  <div class="grid two pv-notes-grid" style="align-items:start">
+    <div class="card">
+      <h3 id="discovery-and-routing-are-separate-jobs">Discovery and routing are separate jobs</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Control</th><th>Question it answers</th></tr></thead>
+        <tbody>
+          <tr><td>Cloud Map</td><td>Which ECS services and instances are registered?</td></tr>
+          <tr><td>Route&nbsp;53 private DNS</td><td>What private address belongs to <code>orders.internal</code>?</td></tr>
+          <tr><td>VPC A route table</td><td>Where should VPC&nbsp;A send traffic for the service CIDR?</td></tr>
+          <tr><td>VPC peering or Transit Gateway</td><td>Which private transport carries traffic between VPCs?</td></tr>
+          <tr><td>VPC B route table</td><td>How does the response return to VPC&nbsp;A?</td></tr>
+          <tr><td>Security groups</td><td>May this source connect to the service port?</td></tr>
+          <tr><td>Network ACLs</td><td>Does each subnet allow the request and stateless return ports?</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h3 id="peering-and-transit-gateway-at-a-glance">Peering and Transit Gateway at a glance</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>Peering</th><th>Transit Gateway</th></tr></thead>
+        <tbody>
+          <tr><td>Shape</td><td>Direct connection between two VPCs</td><td>Hub shared by many VPCs</td></tr>
+          <tr><td>Routes</td><td>A route in each VPC</td><td>VPC routes plus hub association and propagation</td></tr>
+          <tr><td>Transitive</td><td>No. A↔B and B↔C do not create A↔C</td><td>Yes, when the hub route tables allow it</td></tr>
+          <tr><td>CIDRs</td><td>They must not overlap</td><td>They must still be unambiguous</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <div class="callout">
+    <p><strong>Discovery is registration, not connectivity.</strong> This lab models DNS-based ECS
+    Service Discovery. Cloud Map registers the service and Route&nbsp;53 returns its private
+    address. VPC routes, gateways, ACLs, security groups, and service health still determine
+    whether the caller can connect.</p>
+  </div>
+
+  <div class="callout warn">
+    <p><strong>This lab uses generic VPCs.</strong> The <code>eldia-axis</code> Terraform includes a
+    VPC peering resource, but <code>provision_vpc_peering = "no"</code> in the shown UAT and prod
+    environments. Use this playground to learn the path. Check the environment before assuming
+    that a private cross-VPC connection exists.</p>
+  </div>
+
+  <div class="card pv-launcher">
+    <div class="pg-launcher-head">
+      <div>
+        <h3 id="vpc-to-vpc-incident-presets">VPC-to-VPC incident presets</h3>
+        <p class="small muted">Each preset resets the path, chooses a transport, and injects one condition.</p>
+      </div>
+      <button class="btn ghost small" type="button" id="pv-random">Random incident</button>
+    </div>
+    <div class="pg-presets" aria-label="VPC-to-VPC incident presets">
+      <button class="pg-preset" type="button" data-pv-preset="healthy"><strong>Healthy peering</strong><small>DNS resolves and both direct routes work.</small></button>
+      <button class="pg-preset" type="button" data-pv-preset="tgw"><strong>Healthy Transit Gateway</strong><small>The same private call crosses a routed hub.</small></button>
+      <button class="pg-preset" type="button" data-pv-preset="namespace"><strong>Namespace not associated</strong><small>VPC A cannot use the private Cloud Map namespace.</small></button>
+      <button class="pg-preset" type="button" data-pv-preset="record"><strong>Service record missing</strong><small>The namespace is visible, but the name has no answer.</small></button>
+      <button class="pg-preset" type="button" data-pv-preset="caller-route"><strong>Caller route missing</strong><small>The address resolves, but VPC A has no path.</small></button>
+      <button class="pg-preset" type="button" data-pv-preset="return-route"><strong>Return route missing</strong><small>The request arrives, but the response cannot return.</small></button>
+      <button class="pg-preset" type="button" data-pv-preset="overlap"><strong>Overlapping CIDRs</strong><small>Two identical address ranges make the destination ambiguous.</small></button>
+      <button class="pg-preset" type="button" data-pv-preset="connection"><strong>Transport unavailable</strong><small>The peering or Transit Gateway path is inactive.</small></button>
+      <button class="pg-preset" type="button" data-pv-preset="sg"><strong>Service port blocked</strong><small>The destination security group drops the call.</small></button>
+      <button class="pg-preset" type="button" data-pv-preset="nacl"><strong>Subnet ACL blocks traffic</strong><small>A stateless network ACL drops the request or response port.</small></button>
+      <button class="pg-preset" type="button" data-pv-preset="target"><strong>Service not listening</strong><small>No healthy service endpoint accepts the port.</small></button>
+      <button class="pg-preset" type="button" data-pv-preset="database"><strong>Service data dependency fails</strong><small>The remote service receives the call and returns an error.</small></button>
+    </div>
+  </div>
+
+  <div class="pv-workbench" style="align-items:start">
+    <div class="card pv-stage">
+      <div class="pg-runbar">
+        <div>
+          <h3 id="vpc-to-vpc-live-path">Live VPC-to-VPC path</h3>
+          <p class="small muted" id="pv-run-summary">Ready for a private call</p>
+        </div>
+        <div class="pv-run-actions">
+          <div class="pv-transport-switch" role="group" aria-label="Transport type">
+            <button type="button" data-pv-transport="peering" class="is-on">Peering</button>
+            <button type="button" data-pv-transport="tgw">Transit Gateway</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn" type="button" id="pv-run">Call service</button>
+            <button class="btn ghost small" type="button" id="pv-reset">Repair all</button>
+          </div>
+        </div>
       </div>
 
-      <div class="card">
-        <h3 style="margin-top:0" id="result">Result</h3>
-        <div class="verdict" id="verdict">
-          <div class="head">Ready</div>
-          <small>Press “Run trace” to send the packet through.</small>
+      <div class="pv-map" role="group" aria-label="Private request from an ECS task in VPC A through Cloud Map, Route 53, a VPC connection, network filtering, and the service in VPC B">
+        <div class="pv-discovery-lane">
+          <article class="pg-node pv-node" id="pv-namespace">
+            <span class="pg-kicker">Service registry</span>
+            <strong>Cloud Map namespace</strong>
+            <small><code>internal.example</code> associated with VPC A</small>
+          </article>
+          <span class="pg-arrow" aria-hidden="true">→</span>
+          <article class="pg-node pv-node" id="pv-record">
+            <span class="pg-kicker">Private DNS</span>
+            <strong>Route 53 record</strong>
+            <small><code>orders.internal → 10.20.5.10</code></small>
+          </article>
         </div>
-        <div id="hop-log" class="small" style="margin-top:12px"></div>
+
+        <div class="pv-flow">
+          <section class="pv-vpc" id="pv-vpc-a">
+            <div class="pv-vpc-head"><strong>VPC A</strong><span>caller · 10.10.0.0/16</span></div>
+            <article class="pg-node pv-node" id="pv-caller">
+              <span class="pg-kicker">Private subnet</span>
+              <strong>ECS caller task</strong>
+              <small><code>GET orders.internal:8080</code></small>
+            </article>
+            <span class="pv-step-arrow" aria-hidden="true">↓</span>
+            <article class="pg-node pv-node" id="pv-route-a">
+              <span class="pg-kicker">Route lookup</span>
+              <strong>VPC A route table</strong>
+              <small id="pv-route-a-label">10.20.0.0/16 → peering</small>
+            </article>
+          </section>
+
+          <div class="pv-bridge" id="pv-transport">
+            <span class="pv-bridge-kicker">Private transport</span>
+            <strong id="pv-transport-name">VPC peering</strong>
+            <span class="pv-bridge-arrow" aria-hidden="true">↔</span>
+            <small id="pv-transport-note">direct · non-transitive</small>
+            <span class="pv-cidr" id="pv-cidr-state">CIDRs distinct</span>
+          </div>
+
+          <section class="pv-vpc" id="pv-vpc-b">
+            <div class="pv-vpc-head"><strong>VPC B</strong><span>service · 10.20.0.0/16</span></div>
+            <article class="pg-node pv-node" id="pv-nacl">
+              <span class="pg-kicker">Subnet filtering</span>
+              <strong>Network ACLs</strong>
+              <small>allow TCP 8080 + return ports</small>
+            </article>
+            <span class="pv-step-arrow" aria-hidden="true">↓</span>
+            <article class="pg-node pv-node" id="pv-sg">
+              <span class="pg-kicker">Filtering</span>
+              <strong>Service security group</strong>
+              <small>allow TCP 8080 from caller</small>
+            </article>
+            <span class="pv-step-arrow" aria-hidden="true">↓</span>
+            <article class="pg-node pv-node" id="pv-target">
+              <span class="pg-kicker">Application</span>
+              <strong>Orders ECS service</strong>
+              <small>private task · port 8080</small>
+            </article>
+            <span class="pv-step-arrow" aria-hidden="true">↓</span>
+            <article class="pg-node pv-node" id="pv-database">
+              <span class="pg-kicker">Data tier</span>
+              <strong>Orders database</strong>
+              <small>query and build response</small>
+            </article>
+            <span class="pv-step-arrow" aria-hidden="true">↓</span>
+            <article class="pg-node pv-node" id="pv-route-b">
+              <span class="pg-kicker">Return route</span>
+              <strong>VPC B route table</strong>
+              <small id="pv-route-b-label">10.10.0.0/16 → peering</small>
+            </article>
+          </section>
+        </div>
+
+        <p class="pv-response-note"><span aria-hidden="true">←</span> The response follows a route from VPC B back to the caller's address range.</p>
+      </div>
+
+      <div class="pg-result" aria-live="polite">
+        <span class="pill" id="pv-status">ready</span>
+        <div class="pg-result-code" id="pv-code">No private call sent</div>
+        <p id="pv-verdict">Run a call to test discovery, transport, return routing, security, and the service itself.</p>
       </div>
     </div>
+
+    <aside class="pv-side">
+      <div class="card">
+        <h3 id="vpc-to-vpc-fault-controls">Inject a VPC-to-VPC fault</h3>
+        <p class="small muted">Checked means available. Changes apply on the next call.</p>
+        <div class="sim-controls">
+          <label class="sim-row"><span class="label">Namespace associated<small>VPC A can resolve the Cloud Map namespace</small></span><span class="toggle"><input type="checkbox" data-pv-control="namespace"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Service record exists<small><code>orders.internal</code> has a private answer</small></span><span class="toggle"><input type="checkbox" data-pv-control="record"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Caller route exists<small>VPC A routes the service CIDR correctly</small></span><span class="toggle"><input type="checkbox" data-pv-control="routeA"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Transport is active<small>Peering connection or Transit Gateway path</small></span><span class="toggle"><input type="checkbox" data-pv-control="connection"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">CIDRs do not overlap<small>Each private address has one destination</small></span><span class="toggle"><input type="checkbox" data-pv-control="distinct"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Return route exists<small>VPC B routes caller CIDR to the transport</small></span><span class="toggle"><input type="checkbox" data-pv-control="routeB"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Service port is allowed<small>Security group accepts the caller and TCP port</small></span><span class="toggle"><input type="checkbox" data-pv-control="sg"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Subnet ACLs allow traffic<small>Both request and stateless return ports pass in each subnet</small></span><span class="toggle"><input type="checkbox" data-pv-control="nacls"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Service is listening<small>A task accepts traffic on port 8080</small></span><span class="toggle"><input type="checkbox" data-pv-control="target"><span class="track"></span></span></label>
+          <label class="sim-row"><span class="label">Database answers<small>The remote service can finish its data call</small></span><span class="toggle"><input type="checkbox" data-pv-control="database"><span class="track"></span></span></label>
+        </div>
+      </div>
+
+      <div class="card pg-readout">
+        <h3 id="vpc-to-vpc-readout">Engineer readout</h3>
+        <div class="pg-metric"><span>Transport</span><strong id="pv-transport-readout">Peering</strong></div>
+        <div class="pg-metric"><span>DNS answer</span><strong id="pv-dns-readout">10.20.5.10</strong></div>
+        <div class="pg-metric"><span>First failed layer</span><strong id="pv-first-failure">none</strong></div>
+        <div class="pg-next"><span>Check next</span><p id="pv-next-check">Run a call to produce evidence.</p></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="grid two pv-notes-grid" style="align-items:start">
+    <div class="card">
+      <h3 id="vpc-to-vpc-timeline">Private-call timeline</h3>
+      <ol class="pg-log" id="pv-log">
+        <li class="is-idle">No private hops recorded yet.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3 id="vpc-to-vpc-result-guide">Reading the result</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Result</th><th>Meaning</th><th>Check next</th></tr></thead>
+        <tbody>
+          <tr><td><code>NXDOMAIN</code></td><td>Discovery failed before the network path mattered.</td><td>Namespace association and record registration</td></tr>
+          <tr><td>Timeout</td><td>A route, transport, firewall, or return path dropped the packet.</td><td>Routes in both VPCs and the selected transport</td></tr>
+          <tr><td>Connection refused</td><td>The destination address was reached, but port 8080 was not accepting connections.</td><td>Service task, bind address, port, and target health</td></tr>
+          <tr><td><code>500</code> from service</td><td>The private call arrived and the service failed internally.</td><td>Service logs and its database dependency</td></tr>
+          <tr><td><code>200</code></td><td>Discovery, forward route, service access, and the return route all worked.</td><td>No action required</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small muted">
+        Private DNS gives the caller an address. Peering or Transit Gateway carries packets.
+        Security groups decide whether the connection is allowed, and both VPC route tables must
+        support the conversation.
+      </p>
+    </div>
+  </div>
+
+  <div class="callout ok">
+    <p><strong>The troubleshooting split:</strong> if the name resolves, stop debugging DNS. Check
+    the caller route, transport, destination rule, service health, and the return route in that
+    order. If it does not resolve, check namespace association and service registration first.</p>
   </div>
 
   <h2 id="the-layer-order-to-check">The layer order to check</h2>
+  <p>
+    Work from the observable failure outward. Do not restart tasks before deciding whether the
+    request ever reached the ALB, and do not blame ECS before checking target health.
+  </p>
+
   <div class="table-wrap"><table>
-    <thead><tr><th>#</th><th>Layer</th><th>Question</th><th>Typical failure</th></tr></thead>
+    <thead><tr><th>Order</th><th>Question</th><th>Evidence</th><th>Daily failure</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Name resolution</td><td>Does the name resolve?</td><td><code>NXDOMAIN</code> or wrong record</td></tr>
-      <tr><td>2</td><td>Route</td><td>Is there a path to the address?</td><td>Timeout, no response</td></tr>
-      <tr><td>3</td><td>Filtering</td><td>Do the rules allow the port?</td><td>Timeout or connection refused</td></tr>
-      <tr><td>4</td><td>Service health</td><td>Is a target listening and healthy?</td><td>503 from the load balancer</td></tr>
-      <tr><td>5</td><td>Signals</td><td>What do logs and metrics say?</td><td>Missing logs, error spikes</td></tr>
+      <tr><td>1</td><td>Does the name resolve?</td><td><code>dig app.example.com +short</code></td><td>Missing record, wrong name, unassociated private zone</td></tr>
+      <tr><td>2</td><td>Is there a public path?</td><td>Route table, Internet Gateway attachment, subnet type</td><td>ALB cannot be reached from the internet</td></tr>
+      <tr><td>3</td><td>Did TLS and HTTP reach the ALB?</td><td>Listener rules, certificate, ALB security group</td><td>Wrong port, expired certificate, blocked edge</td></tr>
+      <tr><td>4</td><td>Does the target group have healthy targets?</td><td><code>describe-target-health</code>, target group port and path</td><td>Wrong health path, unhealthy task, no tasks in service</td></tr>
+      <tr><td>5</td><td>Can the ALB reach the task?</td><td>Task security group, bind address, container port</td><td>ALB and app disagree on port or source</td></tr>
+      <tr><td>6</td><td>Did the app finish its dependency calls?</td><td>Application logs, database metrics, ECS Exec</td><td>Database credentials, network, saturation, slow query</td></tr>
     </tbody>
   </table></div>
 
+  <div class="callout warn">
+    <p><strong>One-zone failures deserve two checks.</strong> Confirm the ALB still has nodes in
+    healthy public subnets, then confirm the ECS service still has healthy tasks in healthy
+    private subnets. An ALB can remain reachable while its application tier loses capacity.</p>
+  </div>
+
+  <div class="card quiz" data-answer="1">
+    <h3 id="check-yourself">Check yourself</h3>
+    <p class="q">The ALB returns <code>503</code> and one Availability Zone is down. What should you inspect first?</p>
+    <div class="opts">
+      <button>Route&nbsp;53’s hosted-zone name servers</button>
+      <button>The target group health and whether any healthy tasks remain</button>
+      <button>The browser’s TLS certificate</button>
+      <button>The RDS backup retention period</button>
+    </div>
+    <p class="explain">A <code>503</code> authored by the ALB means the edge was reached but the target group had no healthy target. Check target health and ECS task placement before changing DNS or TLS.</p>
+  </div>
+
   <div class="pager">
-    <a href="05-terraform.html"><small>Back</small>← Unit 15: Terraform</a>
-    <a class="next" href="07-recap.html"><small>Next</small>Unit 17: Recap and self-check →</a>
+    <a href="05-terraform.html"><small>Back</small>← Unit 15: The Terraform</a>
+    <a class="next" href="07-recap.html"><small>Next</small>Unit 17: Debrief →</a>
   </div>
 </main>
 
@@ -137,5 +552,6 @@
 <script src="../assets/course-data.js"></script>
 <script src="../assets/course.js"></script>
 <script src="../assets/sim.js"></script>
+<script src="../assets/vpc-sim.js"></script>
 </body>
 </html>

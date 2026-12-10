@@ -27,7 +27,7 @@
     { href: "lessons/03-dns.html", label: "Route 53" },
     { href: "lessons/04-containers.html", label: "ECS & ECR" },
     { href: "lessons/05-terraform.html", label: "Terraform" },
-    { href: "lessons/06-simulator.html", label: "Simulator" },
+    { href: "lessons/06-simulator.html", label: "Playground" },
     { href: "lessons/07-recap.html", label: "Recap" }
   ];
 
@@ -77,7 +77,7 @@
       '<span class="brand__name">AWS <span>Field Guide</span></span></a>' +
       '<nav class="bar-links" aria-label="Primary">' +
       barLink("index.html", "Course") +
-      barLink("lessons/06-simulator.html", "Simulator") +
+      barLink("lessons/06-simulator.html", "Playground") +
       barLink("reference/diagnostics.html", "Reference", "reference/") +
       "</nav>" +
       '<div class="bar-tools">' +

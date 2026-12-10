@@ -1,6 +1,6 @@
 # AWS Field Guide — how AWS actually works, from the wire up
 
-An offline, eight-page course on the AWS network and container stack, written against the
+An offline course on the AWS network and container stack, written against the
 `eldia-axis` deployment so every idea lands on a real file. No build step, no dependencies,
 no network calls — open `index.html` and it works.
 
@@ -41,7 +41,7 @@ what you'll learn, and Back / Next — the arrow keys do the same.
 
 ## The course
 
-Seventeen units in two parts — nine fundamentals, then eight AWS — 96 steps, one idea per step. `assets/course-data.js` holds the order; the syllabus at
+Seventeen units in two parts — nine fundamentals, then eight AWS — 99 steps, one idea per step. `assets/course-data.js` holds the order; the syllabus at
 [`index.html`](index.html) renders it with per-unit progress, and every lesson page carries a
 "Unit n of 8 · Step k of m" bar and a sticky **Next** button that marks the step done.
 
@@ -57,7 +57,7 @@ Read it in order, or jump — the reference pages are deliberately outside the p
 | 3 | [`03-dns`](lessons/03-dns.html) | Public/private zones, alias records, routing policies, Cloud Map |
 | 4 | [`04-containers`](lessons/04-containers.html) | ECR, ECS, capacity providers, the two IAM roles, CloudWatch |
 | 5 | [`05-terraform`](lessons/05-terraform.html) | `deployment/ecs/*.tf` read line by line, values genericised |
-| 6 | [`06-simulator`](lessons/06-simulator.html) | Break a layer, watch where the packet stops |
+| 6 | [`06-simulator`](lessons/06-simulator.html) | Trace browser and VPC-to-VPC requests, fail a zone or dependency, and diagnose it |
 | — | [`07-recap`](lessons/07-recap.html) | Mental model, decision tree, five quiz questions |
 
 Reference pages, for looking things up rather than reading in order:
@@ -70,7 +70,7 @@ Reference pages, for looking things up rather than reading in order:
 | [`reference/data`](reference/data.html) | RDS / EFS / broker / cache connectivity |
 | [`reference/variables`](reference/variables.html) | an `envrc` value is doing something you did not expect |
 
-35 multiple-choice questions across ten pages, each with a written explanation.
+54 multiple-choice questions across 20 pages, each with a written explanation.
 
 ## Repo layout
 
@@ -83,7 +83,7 @@ lessons/
   03-dns.html              Route 53, hosted zones, Cloud Map
   04-containers.html       ECR, ECS, capacity providers, IAM roles
   05-terraform.html        deployment/ecs/*.tf annotated
-  06-simulator.html        packet-path simulator
+  06-simulator.html        interactive request and failure playground
   07-recap.html            decision tree and final quiz
 reference/
   diagnostics.html         error strings → layer → ordered checks
@@ -96,7 +96,8 @@ assets/
   nav.js                   nav, quiz engine, offline search
   search-data.js           generated corpus (window.AFG_SEARCH) — do not edit by hand
   cidr.js                  CIDR calculator
-  sim.js                   12-control packet-path simulator
+  sim.js                   browser request path, subnet failover, and incident simulator
+  vpc-sim.js               Cloud Map, peering, Transit Gateway, and return-path simulator
 tools/
   check.py                 links, heading ids, quiz indices, nav coverage, generated files
   build_search_index.py    regenerates assets/search-data.js + index.json
