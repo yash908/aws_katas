@@ -5,10 +5,12 @@ anything; the constraints below are load-bearing, not style preferences.
 
 ## What this is
 
-A static, offline teaching site: eight hand-written HTML pages plus three vanilla-JS helpers.
-It explains AWS networking and containers — VPC, subnets, CIDR, route tables, NAT, peering,
-security groups vs NACLs, Route 53, Cloud Map, ECR, ECS, CloudWatch, and the two ECS IAM roles —
-then re-reads the real `eldia-axis/deployment/ecs/` Terraform line by line. Values are genericised.
+A static, offline teaching site: twenty-four hand-written HTML pages plus seven vanilla-JS
+helpers. Part I teaches the network and Linux underneath — DNS, packets and NAT, TCP, TLS, HTTP,
+processes, queues, debugging — from real incidents. Part II puts AWS names on them: VPC, subnets,
+CIDR, route tables, NAT, peering, security groups vs NACLs, Route 53, Cloud Map, ECR, ECS,
+CloudWatch, Lambda in a VPC, endpoints/PrivateLink, CloudFront and NLB, then re-reads the real
+`eldia-axis/deployment/ecs/` Terraform line by line. Values are genericised.
 
 ## Run it
 
@@ -36,7 +38,7 @@ There is no build, no package manager, no test runner, no framework.
 
 | Contract | Where | Rule |
 |---|---|---|
-| Nav | `assets/nav.js` → `PAGES` | A new page must be added here or it is unreachable. Labels are short (Start, Foundations, Routing, Route 53, ECS & ECR, Terraform, Simulator, Recap). |
+| Nav | `assets/nav.js` → `PAGES` | A new page must be added here or it is unreachable. Labels are short (Start, The wire, DNS, Packets, TCP, TLS, HTTP, Linux, Queues, Debugging, Foundations, Routing, Route 53, ECS & ECR, Terraform, Simulator, The rest, Recap, plus the reference pages). |
 | Quiz | any `.quiz[data-answer="<index>"]` with `.opts > button` children and a `.explain` | `data-answer` is a **0-based** index into the buttons. `nav.js` latches `data-done="1"` on first click — one attempt per card. |
 | Calculator | `assets/cidr.js` | Expects the input/output element IDs used by `lessons/01-foundations.html`. |
 | Simulator | `assets/sim.js` | `CONTROLS` order is the trace order; the first disabled control wins. Add a preset for every new failure mode you teach. |
@@ -56,13 +58,15 @@ There is no build, no package manager, no test runner, no framework.
 | `index.html` | start page: four jobs, running example, lesson + reference tiles | — |
 | `lessons/fund-01-wire.html` … `fund-09-debug.html` | Part I — the wire, DNS, packets/NAT, TCP, TLS, HTTP, Linux, queues, debugging; 48 steps | — |
 | `lessons/08-estate.html` | Unit 17 — Lambda in a VPC, endpoints/PrivateLink, CloudFront, NLB | — |
+| `lessons/fund-01-wire.html` … `fund-09-debug.html` | Units 1–9 — the wire, DNS, packets/NAT, TCP, TLS, HTTP, Linux, queues, debugging; 48 steps, 19 quizzes | — |
 | `lessons/00-from-scratch.html` | Unit 10 — sockets, DNS, handshakes, before any AWS noun; 8 steps, 3 quizzes | — |
-| `lessons/01-foundations.html` | Lesson 1 — region/AZ/VPC/subnet, CIDR calculator, reserved IPs, Fargate vs EC2+Spot | — |
-| `lessons/02-routing.html` | Lesson 2 — route tables, IGW/NAT, peering vs TGW, SG vs NACL | — |
-| `lessons/03-dns.html` | Lesson 3 — public/private zones, aliases, policies, ECS Service Discovery | — (quotes `envrc.uat` namespace var) |
-| `lessons/04-containers.html` | Lesson 4 — ECR, ECS, capacity providers, two IAM roles, CloudWatch | `ecr.tf`, `ecs_task_definition.tf` |
-| `lessons/05-terraform.html` | Lesson 5 — annotated `deployment/ecs/*.tf`, 9 sections | `backend.tf`, `variables.tf`, `envrc.uat`, `vpc.tf`, `sg.tf`, `ecr.tf`, `ecs_cluster.tf`, `ecs_service.tf`, `ecs_task_definition.tf`, `alb.tf` |
-| `lessons/06-simulator.html` | Lesson 6 — 12-control packet-path simulator | — |
+| `lessons/01-foundations.html` | Unit 11 — region/AZ/VPC/subnet, CIDR calculator, reserved IPs, Fargate vs EC2+Spot | — |
+| `lessons/02-routing.html` | Unit 12 — route tables, IGW/NAT, peering vs TGW, SG vs NACL | — |
+| `lessons/03-dns.html` | Unit 13 — public/private zones, aliases, policies, ECS Service Discovery | — (quotes `envrc.uat` namespace var) |
+| `lessons/04-containers.html` | Unit 14 — ECR, ECS, capacity providers, two IAM roles, CloudWatch | `ecr.tf`, `ecs_task_definition.tf` |
+| `lessons/05-terraform.html` | Unit 15 — annotated `deployment/ecs/*.tf`, 9 sections | `backend.tf`, `variables.tf`, `envrc.uat`, `vpc.tf`, `sg.tf`, `ecr.tf`, `ecs_cluster.tf`, `ecs_service.tf`, `ecs_task_definition.tf`, `alb.tf` |
+| `lessons/06-simulator.html` | Unit 16 — 12-control packet-path simulator | — |
+| `lessons/08-estate.html` | Unit 17 — Lambda in a VPC, endpoints/PrivateLink, CloudFront, NLB | — |
 | `lessons/07-recap.html` | mental model, decision tree, 5-question final | — |
 | `reference/diagnostics.html` | reference — 13 error strings → layer → ordered checks, decision ladder, OS↔AWS table | — |
 | `reference/secrets.html` | reference — `environment` vs `secrets`, resolution path, rotation, KMS | task-def `secrets` shape |

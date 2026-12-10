@@ -23,7 +23,7 @@
   <h2 id="process-and-thread">Processes, threads and what the kernel schedules</h2>
   <p>
     A process owns an address space; threads share it. The scheduler does not care about your
-    framework — it schedules threads. A service that "has 4 workers" but shows 40 runnable threads is
+    framework — it schedules threads. A service that "has 4 workers" but shows 40 threads is
     telling you something about its concurrency model, and a service with one thread cannot use four
     cores no matter what the CPU graph says.
   </p>
@@ -51,8 +51,9 @@ $ cat /sys/fs/cgroup/cpu.stat           # nr_throttled / throttled_usec
 $ top -b -n1 | head -12</code></pre>
   <p>
     The quota is enforced over a period, not continuously. A limit of <code>200000 100000</code> means
-    two CPU-seconds per 100 ms period — two cores' worth — but it is handed out in 100 ms slices. A
-    burst that needs three cores for 60 ms gets paused for the rest of the period, then resumed. That
+    two hundred milliseconds of CPU time per 100 ms period — two cores' worth — but it is handed out
+    in 100 ms slices. A burst that needs four cores for 60 ms — 240 ms of CPU against a 200 ms quota
+    — gets paused once the quota is spent, then resumed next period. That
     is why a service can show 40% average CPU and still be throttled, and why <code>throttled_usec</code>
     divided by <code>nr_periods</code> is a better latency predictor than utilisation.
   </p>
@@ -65,7 +66,7 @@ $ top -b -n1 | head -12</code></pre>
   <h2 id="memory-and-the-oom-killer">RSS, page cache, arenas and the OOM killer</h2>
   <p>
     <strong>VSZ</strong> is address space, <strong>RSS</strong> is resident pages. A process with 4 GB
-    RSS may be mostly shared libraries and page cache; a process with 400 MB RSS may be entirely
+    RSS may be mostly shared libraries and file-backed pages; a process with 400 MB RSS may be entirely
     anonymous memory that cannot be reclaimed. When the cgroup limit is reached, the kernel picks a
     victim by <code>oom_score</code> and kills it — the application usually logs nothing, because it
     was not asked.
@@ -94,9 +95,9 @@ $ dmesg -T | grep -i -E "killed process|oom" | tail -5</code></pre>
   </ul>
   <p>
     Setting <code>MALLOC_ARENA_MAX</code> (commonly 2) or switching to jemalloc caps the per-thread
-    pools. It trades a little allocator contention for a much smaller and more predictable RSS. Our
-    engineers have reached for exactly this when a Python service's memory grew with uptime and the
-    heap looked clean.
+    pools. It trades a little allocator contention for a much smaller and more predictable RSS. This
+    is the mitigation to try when a service's memory grows with uptime and the heap looks clean —
+    our own attempt at it was still an experiment, not a confirmed fix.
   </p>
   <p>
     Page cache is the third confusing number. Cached file pages are reclaimable, so a machine showing
@@ -109,7 +110,7 @@ $ dmesg -T | grep -i -E "killed process|oom" | tail -5</code></pre>
   <p>
     Sockets, pipes, log files, inotify handles — all file descriptors. Each process has a soft and a
     hard limit (<code>ulimit -n</code>), and each accepted connection consumes at least one. A proxy
-    consumes two per proxied request (client and upstream), which is why an nginx worker configured
+    consumes two per proxied connection (client and upstream), which is why an nginx worker configured
     for 1024 connections with an OS limit of 1024 hits <code>EMFILE</code> before it hits CPU.
   </p>
   <pre><code>$ ulimit -n

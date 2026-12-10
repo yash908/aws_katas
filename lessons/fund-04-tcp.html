@@ -26,11 +26,11 @@
     is the same in reverse, with FIN and ACK, and states that linger afterwards — which is the next
     step. Every state has a meaning, and <code>ss</code> prints it:
   </p>
-  <pre><code>$ ss -tan | awk '{print $1}' | sort | uniq -c
+  <pre><code>$ ss -Htan | awk '{print $1}' | sort | uniq -c
+    2 CLOSE-WAIT
    18 ESTAB
-    4 TIME-WAIT
     1 LISTEN
-    2 CLOSE-WAIT</code></pre>
+    4 TIME-WAIT</code></pre>
   <p>
     <strong>ESTAB</strong> is healthy. <strong>LISTEN</strong> is a server waiting. <strong>TIME-WAIT</strong>
     is a closed connection the kernel is still holding. <strong>CLOSE-WAIT</strong> is a connection the
@@ -40,9 +40,10 @@
   <h2 id="when-retransmits-lie">When retransmits lie</h2>
   <p>
     A retransmit means a packet was not acknowledged in time. It does not mean the network lost it.
-    The receiver's kernel may have dropped it because a socket queue was full; the sender may have
-    been paused by a garbage collection stop-the-world; a proxy in between may be holding requests in
-    a queue. All of these show up as retransmits.
+    The application on the other end may have been paused by a garbage collection stop-the-world,
+    so its receive queue filled and the kernel dropped incoming segments; the receiver's socket queue
+    may simply have been full; a proxy in between may be holding requests in a queue. All of these
+    show up as retransmits — none of them is packet loss on the wire.
   </p>
   <div class="callout warn">
     <p><strong>Measure in the right mode.</strong> <code>mtr</code> over UDP reports loss that is normal
@@ -67,9 +68,12 @@ $ ss -s | head -3
 $ ss -tan state time-wait | wc -l</code></pre>
   <div class="callout">
     <p><strong>The incident this unit exists for:</strong> ten thousand of one hundred fifty thousand
-    hourly requests failed with <code>connect: connection timed out</code>. Captures on both sides
-    showed nothing, because the client never got a socket to send from. The cause was an HTTP client
-    constructed per request — no reuse, no pool, ports exhausted. The fix was one line.</p>
+    hourly requests failed with <code>connect: connection timed out</code>, and captures on both sides
+    showed nothing at all. The code was building an HTTP client per request — no reuse, no pool — so
+    every call burned a fresh ephemeral port and left it in TIME-WAIT for a minute; the working theory
+    was socket exhaustion on the client, and the vendor suspected the same at their end. The fix was
+    one line: reuse the client. The diagnostic lesson holds either way — a dial failure with an empty
+    capture means no packet left, so look at the client's own sockets before you blame the path.</p>
   </div>
 
   <h2 id="keep-alive-and-pools">Keep-alive and connection pools</h2>
@@ -107,35 +111,38 @@ LISTEN 129    511     0.0.0.0:80            # 129 waiting to be accepted</code><
     limit of 1024 will fail long before CPU does.
   </p>
 
-  <h2 id="three-commands">Three commands that replace an argument</h2>
+  <h2 id="three-commands">One command, three layers</h2>
   <pre><code>$ curl -w 'dns %{time_namelookup} connect %{time_connect} tls %{time_appconnect} first %{time_starttransfer} total %{time_total}\n' -o /dev/null -s https://api.example.com
 $ ss -s
 $ mtr --tcp --port 443 --report api.example.com</code></pre>
   <p>
-    The first splits a request into DNS, TCP, TLS and server time. If <code>connect</code> is large,
-    stop looking at the application. If <code>tls</code> is large, look at certificates and the
-    handshake. If <code>first</code> is large, the server is the problem. One command, three suspects
-    eliminated.
+    Each <code>curl</code> number is measured from the start of the request, so subtract the previous
+    one to get a phase: TCP is <code>time_connect</code> minus <code>time_namelookup</code>, TLS is
+    <code>time_appconnect</code> minus <code>time_connect</code>, and the server is
+    <code>time_starttransfer</code> minus <code>time_appconnect</code>. A large TCP delta points at
+    the path; a large TLS delta at the handshake or certificates; a large server delta at the
+    application. The other two lines are the recap: <code>ss -s</code> sums socket states,
+    <code>mtr</code> shows where the path breaks.
   </p>
 
   <h3 id="check-yourself">Check yourself</h3>
   <div class="card quiz" data-answer="1">
-    <p class="q">1. A client shows thousands of TIME-WAIT sockets and new connections time out. What is the most likely cause?</p>
+    <p class="q">1. A client opens a fresh connection for every request. What does that do to its ephemeral port supply?</p>
     <div class="opts">
-      <button>The firewall is dropping SYN packets</button>
-      <button>Connections are not being reused, so ephemeral ports are exhausted</button>
-      <button>The server's backlog is too large</button>
+      <button>Nothing — the kernel reuses ports immediately</button>
+      <button>Every closed connection holds a port for about a minute, so the supply drains under load</button>
+      <button>Ports are unlimited on Linux</button>
     </div>
-    <p class="explain">TIME-WAIT is a symptom of closing many short-lived connections. The fix is pooling or keep-alive, not firewall changes.</p>
+    <p class="explain">A closed connection sits in TIME-WAIT for 2×MSL (about 60 s on Linux) and its port cannot be reused for a new connection to the same destination. Open fast enough and you run the range dry; reuse one pool and the pressure disappears.</p>
   </div>
-  <div class="card quiz" data-answer="2">
-    <p class="q">2. <code>curl -w</code> shows connect time high but TLS and server time low. Which layer do you investigate?</p>
+  <div class="card quiz" data-answer="0">
+    <p class="q">2. <code>curl</code> reports <code>time_connect</code> 800 ms, <code>time_appconnect</code> 850 ms, <code>time_starttransfer</code> 900 ms. Which layer is slow?</p>
     <div class="opts">
-      <button>The application's database queries</button>
-      <button>The TLS certificate chain</button>
-      <button>TCP reachability, routing, or the accept path</button>
+      <button>The TCP path — the handshake ate 800 ms</button>
+      <button>TLS — the handshake took 850 ms</button>
+      <button>The application — it took 900 ms to answer</button>
     </div>
-    <p class="explain">Connect time covers the TCP handshake. High connect with fast TLS and fast first byte points at reachability or the listener, not the app.</p>
+    <p class="explain">The values are cumulative from the start. TCP = 800 − DNS; TLS = 850 − 800 = 50 ms; server = 900 − 850 = 50 ms. Almost all the time is in connect, so the path or the listener is the problem.</p>
   </div>
 
   <details class="sayback">

@@ -17,7 +17,7 @@
   <p class="lede">
     DNS is not a lookup table. It is a delegation tree, walked by programs that remember answers
     for exactly as long as the owner said they could. Once you can see the tree, TTLs stop being
-    trivia and start being the reason a failover took forty minutes.
+    trivia and start being the reason a failover drags on long after the systems are healthy.
   </p>
 
   <h2 id="the-question">A name is a question, not a thing</h2>
@@ -30,7 +30,7 @@
   <pre><code>$ getent hosts api.internal.example
 10.20.4.18      api.internal.example
 $ cat /etc/resolv.conf
-nameserver 10.0.0.2
+nameserver 10.20.0.2
 search internal.example svc.example</code></pre>
   <p>
     Two things in that file cause real incidents. <code>nameserver</code> decides who answers, and
@@ -80,13 +80,13 @@ api.example.com. 300 IN  A    203.0.113.40</code></pre>
     </svg>
   </div>
   <div class="callout">
-    <p><strong>Each step is a <em>referral</em>, not an answer.</p>
+    <p><strong>Each step is a <em>referral</em>, not an answer.</strong></p>
   </div>
 
   <h2 id="recursion-and-ttl">Recursion, caching, and the TTL that decides your failover</h2>
   <p>
     Your stub resolver asks one question and expects one answer — that is <strong>recursion</strong>,
-    and the recursive resolver (your VPC resolver at <code>10.0.0.2</code>, or a public one) does the
+    and the recursive resolver (your VPC resolver at <code>10.20.0.2</code>, or a public one) does the
     walking. It caches every referral and every record for the TTL the owner set. That cache is why
     DNS changes are not instant, and why "we updated Route 53" is not a fix until the old TTL has
     expired everywhere.
@@ -118,19 +118,19 @@ $ dig api.example.com SOA +short</code></pre>
   <p>
     A private hosted zone answers only inside the VPCs it is associated with. That is how
     <code>api.internal.example</code> can resolve to <code>10.20.4.18</code> for a task and not exist
-    at all for your laptop. AWS does the same thing with a <em>private hosted zone</em>, and ECS Service Discovery builds one
-    for you — Part II shows that wiring. The mechanism is identical: a zone only some resolvers can see.
+    at all for your laptop. ECS Service Discovery builds one for you on AWS — Part II shows that wiring. The mechanism is
+    identical: a zone only some resolvers can see.
   </p>
   <p>
     Same name, different answers, depending on who asks — <strong>split-horizon</strong>. It is
     extremely useful and it is also why "it works from my machine" is not evidence. Test from inside
     the VPC, with the same resolver the application uses:
   </p>
-  <pre><code>$ dig +short api.internal.example @10.0.0.2
+  <pre><code>$ dig +short api.internal.example @10.20.0.2
 $ cat /etc/resolv.conf | grep -E "nameserver|search"</code></pre>
   <div class="callout warn">
     <p><strong>Containers inherit the VPC resolver, not yours.</strong> A task on <code>10.20.x.x</code>
-    asks <code>10.0.0.2</code>; your laptop asks your router. A private record that resolves in one
+    asks <code>10.20.0.2</code>; your laptop asks your router. A private record that resolves in one
     place and not the other is not a bug in DNS — it is the zone doing its job.</p>
   </div>
 
@@ -138,9 +138,10 @@ $ cat /etc/resolv.conf | grep -E "nameserver|search"</code></pre>
   <p>
     A load test at one of our teams had a single nginx in front of several application instances.
     nginx asked a Route&nbsp;53 service-discovery endpoint every ten seconds for healthy instances.
-    The endpoint used a <em>weighted</em> policy and returned <strong>one</strong> address per answer —
-    and it did not rotate evenly. The same instance kept winning the lottery, traffic piled onto it,
-    CPU and memory climbed, autoscaling added instances that received nothing, and requests timed out.
+    The endpoint used a <em>weighted</em> policy and returned <strong>one</strong> address per answer.
+    nginx cached each answer for its TTL and kept its upstream connections, so one unlucky draw sent
+    every request to the same instance. Traffic piled onto it, CPU and memory climbed, autoscaling
+    added instances that received nothing, and requests timed out.
   </p>
   <p>
     The fix was not a bigger instance. They switched the policy to <strong>multivalue</strong>, so the

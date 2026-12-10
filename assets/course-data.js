@@ -148,7 +148,7 @@ window.COURSE = {
         },
         {
           "id": "three-commands",
-          "title": "Three commands that replace an argument"
+          "title": "One command, three layers"
         }
       ]
     },
@@ -336,7 +336,7 @@ window.COURSE = {
         },
         {
           "id": "capstone",
-          "title": "Capstone: six threads, your call"
+          "title": "Capstone: four threads, your call"
         }
       ]
     },

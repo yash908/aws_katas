@@ -6,7 +6,7 @@
       "file": "index.html",
       "role": "start",
       "title": "AWS Field Guide — start here",
-      "bytes": 9866,
+      "bytes": 9882,
       "headings": [
         {
           "level": 1,
@@ -85,7 +85,7 @@
     },
     {
       "file": "lessons/00-from-scratch.html",
-      "role": "page",
+      "role": "Unit 10",
       "title": "Unit 10 — Before AWS",
       "bytes": 9342,
       "headings": [
@@ -141,7 +141,7 @@
     },
     {
       "file": "lessons/01-foundations.html",
-      "role": "Lesson 1",
+      "role": "Unit 11",
       "title": "Unit 11 — the network",
       "bytes": 11716,
       "headings": [
@@ -202,7 +202,7 @@
     },
     {
       "file": "lessons/02-routing.html",
-      "role": "Lesson 2",
+      "role": "Unit 12",
       "title": "Unit 12 — Routing and security",
       "bytes": 9868,
       "headings": [
@@ -263,7 +263,7 @@
     },
     {
       "file": "lessons/03-dns.html",
-      "role": "Lesson 3",
+      "role": "Unit 13",
       "title": "Unit 13 — Route 53",
       "bytes": 9096,
       "headings": [
@@ -309,7 +309,7 @@
     },
     {
       "file": "lessons/04-containers.html",
-      "role": "Lesson 4",
+      "role": "Unit 14",
       "title": "Unit 14 — ECS, ECR, CloudWatch",
       "bytes": 10434,
       "headings": [
@@ -370,9 +370,9 @@
     },
     {
       "file": "lessons/05-terraform.html",
-      "role": "Lesson 5",
+      "role": "Unit 15",
       "title": "Unit 15 — Terraform, annotated",
-      "bytes": 19927,
+      "bytes": 19924,
       "headings": [
         {
           "level": 1,
@@ -446,7 +446,7 @@
     },
     {
       "file": "lessons/06-simulator.html",
-      "role": "Lesson 6",
+      "role": "Unit 16",
       "title": "Unit 16 — Packet simulator",
       "bytes": 7023,
       "headings": [
@@ -484,7 +484,7 @@
       "file": "lessons/07-recap.html",
       "role": "recap",
       "title": "Unit 18 — Recap and self-check",
-      "bytes": 9828,
+      "bytes": 9827,
       "headings": [
         {
           "level": 1,
@@ -528,7 +528,7 @@
     },
     {
       "file": "lessons/08-estate.html",
-      "role": "page",
+      "role": "Unit 17",
       "title": "Unit 17 — The rest of the estate",
       "bytes": 9596,
       "headings": [
@@ -569,9 +569,9 @@
     },
     {
       "file": "lessons/fund-01-wire.html",
-      "role": "page",
+      "role": "Unit 1",
       "title": "Unit 1 — The wire underneath",
-      "bytes": 7540,
+      "bytes": 7639,
       "headings": [
         {
           "level": 1,
@@ -600,9 +600,9 @@
     },
     {
       "file": "lessons/fund-02-dns.html",
-      "role": "page",
+      "role": "Unit 2",
       "title": "Unit 2 — DNS from the root down",
-      "bytes": 11376,
+      "bytes": 11416,
       "headings": [
         {
           "level": 1,
@@ -651,9 +651,9 @@
     },
     {
       "file": "lessons/fund-03-packets.html",
-      "role": "page",
+      "role": "Unit 3",
       "title": "Unit 3 — Packets, paths and NAT",
-      "bytes": 15056,
+      "bytes": 15239,
       "headings": [
         {
           "level": 1,
@@ -712,9 +712,9 @@
     },
     {
       "file": "lessons/fund-04-tcp.html",
-      "role": "page",
+      "role": "Unit 4",
       "title": "Unit 4 — TCP, the part that bites",
-      "bytes": 8647,
+      "bytes": 9644,
       "headings": [
         {
           "level": 1,
@@ -749,7 +749,7 @@
         {
           "level": 2,
           "id": "three-commands",
-          "text": "Three commands that replace an argument"
+          "text": "One command, three layers"
         },
         {
           "level": 3,
@@ -763,7 +763,7 @@
     },
     {
       "file": "lessons/fund-05-tls.html",
-      "role": "page",
+      "role": "Unit 5",
       "title": "Unit 5 — TLS without the mystique",
       "bytes": 7089,
       "headings": [
@@ -809,7 +809,7 @@
     },
     {
       "file": "lessons/fund-06-http.html",
-      "role": "page",
+      "role": "Unit 6",
       "title": "Unit 6 — HTTP at the edge",
       "bytes": 10643,
       "headings": [
@@ -860,9 +860,9 @@
     },
     {
       "file": "lessons/fund-07-linux.html",
-      "role": "page",
+      "role": "Unit 7",
       "title": "Unit 7 — The Linux under the service",
-      "bytes": 10323,
+      "bytes": 10452,
       "headings": [
         {
           "level": 1,
@@ -916,9 +916,9 @@
     },
     {
       "file": "lessons/fund-08-queues.html",
-      "role": "page",
+      "role": "Unit 8",
       "title": "Unit 8 — Queues, latency and load",
-      "bytes": 9267,
+      "bytes": 9348,
       "headings": [
         {
           "level": 1,
@@ -962,9 +962,9 @@
     },
     {
       "file": "lessons/fund-09-debug.html",
-      "role": "page",
+      "role": "Unit 9",
       "title": "Unit 9 — Debugging a stranger's incident",
-      "bytes": 8188,
+      "bytes": 8501,
       "headings": [
         {
           "level": 1,
@@ -994,7 +994,7 @@
         {
           "level": 2,
           "id": "capstone",
-          "text": "Capstone: six threads, your call"
+          "text": "Capstone: four threads, your call"
         }
       ],
       "quizzes": 4,
@@ -1117,7 +1117,7 @@
       "file": "reference/diagnostics.html",
       "role": "reference",
       "title": "Error diagnostics — read the failure, not the symptom",
-      "bytes": 36253,
+      "bytes": 36241,
       "headings": [
         {
           "level": 1,
@@ -1163,7 +1163,7 @@
       "file": "reference/secrets.html",
       "role": "reference",
       "title": "Secrets and runtime config — the layer before your code",
-      "bytes": 13009,
+      "bytes": 13008,
       "headings": [
         {
           "level": 1,
@@ -1214,7 +1214,7 @@
       "file": "reference/variables.html",
       "role": "reference",
       "title": "envrc → resources — what each variable actually does",
-      "bytes": 13184,
+      "bytes": 13183,
       "headings": [
         {
           "level": 1,
@@ -1267,6 +1267,6 @@
     "headings": 197,
     "quizzes": 53,
     "code_blocks": 47,
-    "html_bytes": 285584
+    "html_bytes": 287424
   }
 }

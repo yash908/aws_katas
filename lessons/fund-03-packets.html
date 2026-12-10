@@ -57,9 +57,10 @@ default via 10.20.0.1 dev eth0
 $ ip neigh show 10.20.0.1
 10.20.0.1 dev eth0 lladdr 02:42:ac:14:00:01 REACHABLE</code></pre>
   <div class="callout">
-    <p><strong>Two different failures look identical.</strong> "No route" means the kernel refuses to
-    send. "Route exists, ARP fails" means the packet is built and never leaves — from userspace both
-    are just a timeout.</p>
+    <p><strong>Two different failures, two different signatures.</strong> "No route" fails instantly with
+    "Network is unreachable". A route whose next hop never answers ARP fails after a few seconds with
+    "No route to host". Neither looks like a timeout — a timeout means something dropped the packet
+    silently.</p>
   </div>
 
   <h3 id="the-four-addresses-you-will-meet">The four addresses you will meet</h3>
@@ -159,7 +160,7 @@ $ ip neigh show 10.20.0.1
       <tr><td>State</td><td>Stateful: the reply is allowed automatically</td><td>Stateless: both directions need rules</td></tr>
       <tr><td>Applies to</td><td>The resource's network interface</td><td>The whole subnet</td></tr>
       <tr><td>Rule style</td><td>Allow only; all rules evaluated together</td><td>Allow and deny; evaluated in number order, first match wins</td></tr>
-      <tr><td>Classic failure</td><td>A missing egress rule: the request leaves and the reply is dropped</td><td>Inbound 443 allowed, outbound ephemeral range blocked</td></tr>
+      <tr><td>Classic failure</td><td>A missing egress rule blocks the request before it leaves (a stateful group is never why a reply is missing)</td><td>Inbound 443 allowed, outbound ephemeral range blocked — the request arrives, the reply is dropped</td></tr>
     </tbody>
   </table></div>
   <p>

@@ -121,7 +121,7 @@
           var shut = !!collapsed[u.part] && !open;
           html += '<div class="side-group' + (shut ? " is-collapsed" : "") + '" data-part="' + esc(u.part) + '">' +
             '<button class="side-part" type="button" aria-expanded="' + (shut ? "false" : "true") + '">' +
-            "<span>" + (u.part === "I" ? "Part I · Fundamentals" : "Part II · The AWS guide") + "</span>" +
+            "<span>" + (u.part === "I" ? "Part I · The fundamentals" : "Part II · The AWS guide") + "</span>" +
             '<svg class="side-part__chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' +
             '</button><div class="side-group__body"><div class="side-group__clip">';
           groupOpen = true;

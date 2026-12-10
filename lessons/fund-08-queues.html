@@ -67,7 +67,8 @@
   <div class="callout">
     <p><strong>Real pattern:</strong> a burst of report-generation requests filled the same background
     queue that processed payment events. Nothing was down; payments were simply behind reports. The
-    fix was a separate queue for the bulk work — a bulkhead, not a bigger queue.</p>
+    immediate fix was more workers and less bulk work; the durable pattern is a separate, throttled
+    queue for the bulk work — a bulkhead, not a bigger queue.</p>
   </div>
 
   <h2 id="the-pauses-you-cannot-see">The pauses you cannot see</h2>
