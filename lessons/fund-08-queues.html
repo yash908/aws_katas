@@ -40,8 +40,21 @@
     <p class="small muted">Latency is flat while there is spare capacity, then rises sharply near saturation. The knee is where small traffic increases cause large latency increases.</p>
   </div>
   <p>
-    The practical consequence: capacity planning is about staying left of the knee, and an autoscaling
-    trigger at 80% CPU is often already late.
+    Put numbers on it. A service handles 100 requests per second, each taking 200 ms. Little's law says
+    <code>L = 100 × 0.2 = 20</code> requests are in flight. If concurrency is capped at 20 — 20 workers,
+    or a pool of 20 connections — the system is exactly saturated and any burst queues. At 80%
+    utilisation, the expected wait grows roughly with <code>ρ / (1 − ρ)</code>; going from 80% to 90%
+    doubles the wait, 90% to 95% doubles it again. That is the knee, and it is why "we still have 20%
+    headroom" is not reassurance.
+  </p>
+  <p>
+    The same arithmetic sizes a pool: <code>concurrency = arrival rate × time in service</code>. A pool
+    smaller than that number does not slow the database down, it makes requests wait <em>before</em>
+    they start — with no slow query in the logs to explain it.
+  </p>
+  <p>
+    Capacity planning is therefore about staying left of the knee, and an autoscaling trigger at 80%
+    CPU is often already late.
   </p>
 
   <h2 id="pools-starve">Pools starve quietly</h2>
@@ -54,7 +67,8 @@
   <div class="callout">
     <p><strong>Real pattern:</strong> a burst of report-generation requests filled the same background
     queue that processed payment events. Nothing was down; payments were simply behind reports. The
-    fix was a separate queue for the bulk work — a bulkhead, not a bigger queue.</p>
+    immediate fix was more workers and less bulk work; the durable pattern is a separate, throttled
+    queue for the bulk work — a bulkhead, not a bigger queue.</p>
   </div>
 
   <h2 id="the-pauses-you-cannot-see">The pauses you cannot see</h2>
@@ -69,7 +83,14 @@
 # Python: gc.callbacks / py-spy dump during the spike</code></pre>
   <p>
     Correlate the pause timestamps with the latency spikes before you change a timeout. A pause that
-    exceeds the client's timeout is a timeout; the network did nothing.
+    exceeds the client's timeout is a timeout; the network did nothing. A 200 ms stop-the-world every
+    few seconds is invisible in averages and obvious in p99 — and if the client's deadline is 150 ms,
+    every pause produces a failed request even though the service recovers immediately.
+  </p>
+  <p>
+    The fix is rarely "more timeout". It is a heap sized for the allocation rate, a collector chosen
+    for latency rather than throughput, and a deadline budget that accounts for pauses rather than
+    assuming a perfectly smooth server.
   </p>
 
   <h2 id="autoscaling-lags">Autoscaling lags the thing it is scaling</h2>
@@ -82,7 +103,14 @@
   <p>
     There is also a failure where scaling is correct but useless: instances are added, yet no traffic
     reaches them because the thing distributing traffic still hands out one address. We saw exactly
-    that in the DNS case in Unit 2 — autoscaling spinning up capacity that nothing routed to.
+    that in the DNS case in Unit 2 — autoscaling spinning up capacity that nothing routed to. The
+    lesson generalises: scaling the compute does nothing until the <em>distribution</em> also scales,
+    whether that is DNS answers, a target group, or a connection pool.
+  </p>
+  <p>
+    A useful test before trusting any autoscaler: at the peak of the last incident, what was the gap
+    between "traffic arrived" and "new capacity served its first request"? If that number is larger
+    than your timeout, the autoscaler is a recovery mechanism, not a protection.
   </p>
 
   <h2 id="percentiles">p99 is the user you have not met</h2>
@@ -121,6 +149,15 @@
     </div>
     <p class="explain">Queue depth reflects work waiting now; CPU lags behind and averages away spikes.</p>
   </div>
+
+  <details class="sayback">
+    <summary>Say it back — three questions</summary>
+    <ol>
+      <li>A service handles 200 rps at 150 ms each. How many requests are in flight, and what pool size saturates it?</li>
+      <li>Why does a GC pause show up in p99 but not in average latency?</li>
+      <li>What has to scale alongside compute for autoscaling to actually help?</li>
+    </ol>
+  </details>
 
   <div class="pager">
     <a href="fund-07-linux.html"><small>Back</small>← Unit 7: The Linux under the service</a>

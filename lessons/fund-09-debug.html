@@ -16,7 +16,7 @@
   <h1 id="debugging-a-strangers-incident">Debugging a stranger's incident</h1>
   <p class="lede">
     You will rarely debug your own code. You will be handed a thread, a graph and a sentence — "it's
-    timing out since 14:10" — and asked what happened. This unit is the method, and six threads to
+    timing out since 14:10" — and asked what happened. This unit is the method, and four threads to
     practise it on before Part II adds AWS nouns to the same questions.
   </p>
 
@@ -42,7 +42,7 @@
       <tr><td>"Connection refused"</td><td><code>ss -lnt</code> on the target</td><td>Nothing is listening, or it listens on the wrong address</td></tr>
       <tr><td>"Connection reset"</td><td>Proxy logs, then <code>ss -tan state close-wait</code></td><td>A middlebox or the app closed while work was in flight</td></tr>
       <tr><td>"502"</td><td>The proxy's error log</td><td>The proxy could not reach or parse the upstream</td></tr>
-      <tr><td>"504"</td><td>Compare the proxy timeout with the upstream's own timing</td><td>A timeout budget mismatch, not a slow app</td></tr>
+      <tr><td>"504"</td><td>Compare the proxy timeout with the upstream's own timing</td><td>A timeout budget mismatch — or an upstream genuinely slower than the budget allows</td></tr>
       <tr><td>"Intermittent latency spikes"</td><td>GC logs, cgroup throttling, queue depth</td><td>Pauses or queueing, not the network</td></tr>
     </tbody>
   </table></div>
@@ -51,31 +51,34 @@
   <p><strong>1. The timeout that was not on the wire.</strong> Ten thousand of one hundred fifty thousand
   hourly requests failed with <code>connect: connection timed out</code>. Captures on both sides found
   nothing; the upstream could not see even the successful requests. The client was building a new HTTP
-  client per request, so connections were never reused and ephemeral ports ran out. Layer: sockets and
-  pooling. Evidence: TIME-WAIT count and <code>ss -s</code>, not a capture.</p>
+  client per request, so connections were never reused — TIME-WAIT accumulation was the suspected
+  consequence. Layer: sockets and pooling. Evidence: the code, not a capture — TCPDump found nothing,
+  and the per-request client surfaced in code review.</p>
 
   <p><strong>2. The load that went to one box.</strong> A single nginx in front of several instances asked
-  a DNS endpoint for healthy targets. The weighted policy kept returning the same address; traffic
+  a DNS endpoint for healthy targets. The endpoint returned one address per answer and the client cached it; traffic
   concentrated, autoscaling added capacity nobody used, and requests timed out. Layer: DNS answer
   distribution. Evidence: repeated <code>dig</code> and a count of answers per address.</p>
 
   <p><strong>3. The memory that grew with uptime.</strong> A service's RSS climbed for days while the heap
-  looked stable, and it was eventually killed. Layer: allocator and cgroup memory. Evidence: OOM lines
-  in <code>dmesg</code> with timestamps, and <code>MALLOC_ARENA_MAX</code> as the lever.</p>
+  looked stable, and it kept climbing until a rolling redeploy reset it. Layer: allocator and cgroup
+  memory. Evidence: per-task memory climbing with uptime in CloudWatch, and arena fragmentation as the
+  working theory; the fix that shipped was worker recycling and larger tasks.</p>
 
   <h2 id="the-three-line-postmortem">The three-line postmortem</h2>
   <p>
     Write it while the evidence is fresh, in three lines, with no blame:
   </p>
-  <pre><code>What happened: 10k/150k hourly calls to NPCI timed out between 14:10 and 15:05.
-Evidence:      connect timeouts, TIME-WAIT ~ 28k on each task, no SYN loss upstream.
-Fix:           reuse a single HTTP client; port exhaustion gone, error rate 0.</code></pre>
+  <pre><code>What happened: 10k/150k hourly calls to NPCI timed out; failures rose from 7 July and peaked on 27 July.
+Evidence:      timeouts in the app logs, empty packet captures on both sides, and a new HTTP client
+               per request found in code review.
+Fix:           reuse one HTTP client; the connection failures stopped.</code></pre>
   <p>
     If the third line is "monitor more", the incident is not finished. A fix changes the system; a
     monitor changes your ability to watch it.
   </p>
 
-  <h2 id="capstone">Capstone: six threads, your call</h2>
+  <h2 id="capstone">Capstone: four threads, your call</h2>
   <p>
     For each, name the layer you would test first and the command you would run. The answer is not the
     final diagnosis — it is the cheapest next step.
@@ -116,6 +119,15 @@ Fix:           reuse a single HTTP client; port exhaustion gone, error rate 0.</
     </div>
     <p class="explain">Low CPU with high latency is pauses or queueing. Scaling may help eventually, but it will not explain the change.</p>
   </div>
+
+  <details class="sayback">
+    <summary>Say it back — three questions</summary>
+    <ol>
+      <li>What are the five steps of the method, and why does "write down the negatives" belong in it?</li>
+      <li>Given "connection timed out", what are the two cheapest checks, and what does each rule out?</li>
+      <li>What makes a postmortem's third line a fix rather than a wish?</li>
+    </ol>
+  </details>
 
   <div class="pager">
     <a href="fund-08-queues.html"><small>Back</small>← Unit 8: Queues, latency and load</a>

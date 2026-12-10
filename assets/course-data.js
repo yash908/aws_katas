@@ -148,7 +148,7 @@ window.COURSE = {
         },
         {
           "id": "three-commands",
-          "title": "Three commands that replace an argument"
+          "title": "One command, three layers"
         }
       ]
     },
@@ -336,7 +336,7 @@ window.COURSE = {
         },
         {
           "id": "capstone",
-          "title": "Capstone: six threads, your call"
+          "title": "Capstone: four threads, your call"
         }
       ]
     },
@@ -633,8 +633,44 @@ window.COURSE = {
       "part": "II"
     },
     {
+      "id": "estate",
+      "label": "Unit 17 · The rest",
+      "title": "The rest of the estate",
+      "page": "lessons/08-estate.html",
+      "minutes": 18,
+      "part": "II",
+      "summary": "Lambda in a VPC, interface and gateway endpoints, CloudFront as DNS + TLS + cache, and why an NLB keeps the IP that an ALB does not. Four things that appear in almost every real thread.",
+      "learn": [
+        "why a VPC Lambda has no route to the internet",
+        "endpoints vs PrivateLink vs NAT",
+        "what a CDN actually keys on, and what an NLB preserves"
+      ],
+      "steps": [
+        {
+          "id": "lambda-in-a-vpc",
+          "title": "Lambda in a VPC: the timeout with no error"
+        },
+        {
+          "id": "private-link-and-endpoints",
+          "title": "Endpoints and PrivateLink: not going through the NAT at all"
+        },
+        {
+          "id": "cloudfront-at-the-edge",
+          "title": "CloudFront: a DNS and TLS layer with a cache in front"
+        },
+        {
+          "id": "nlb-versus-alb",
+          "title": "NLB: when the IP address is the contract"
+        },
+        {
+          "id": "choosing-the-right-path",
+          "title": "Choosing the right path"
+        }
+      ]
+    },
+    {
       "id": "debrief",
-      "label": "Unit 17 · Debrief",
+      "label": "Unit 18 · Debrief",
       "title": "The whole picture, and how to debug it",
       "page": "lessons/07-recap.html",
       "minutes": 10,

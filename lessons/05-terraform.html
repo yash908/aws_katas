@@ -112,7 +112,7 @@ export TF_VAR_one_nat_gateway_per_az=false</code></pre>
 }</code></pre>
 
   <p>
-    This is the VPC-to-VPC connection from Lesson 2. Because
+    This is the VPC-to-VPC connection from Unit 12. Because
     <code>provision_vpc_peering = "no"</code> in both <code>envrc</code> files, the
     <code>count</code> is zero and no peering connection is created today. The block exists so
     someone can turn peering on by setting three variables.
@@ -241,7 +241,7 @@ resource "aws_ecr_lifecycle_policy" "app_policy" {
 
   <p>
     <code>containerInsights = enabled</code> is what gives you the CloudWatch metrics from
-    Lesson 4 — CPU, memory, and task counts without installing an agent yourself.
+    Unit 14 — CPU, memory, and task counts without installing an agent yourself.
   </p>
 
   <p>
@@ -354,7 +354,7 @@ resource "aws_ecr_lifecycle_policy" "app_policy" {
   <ul>
     <li><code>network_mode = "awsvpc"</code> is what gives each task its own ENI and private IP.</li>
     <li>The two roles are both wired here — the execution role for image and logs, the task role
-    for application calls. This is the same distinction from Lesson 4, made concrete.</li>
+    for application calls. This is the same distinction from Unit 14, made concrete.</li>
     <li>The image reference ends in <code>:latest</code>, and the repository is
     <code>MUTABLE</code>, so a redeploy is what actually replaces the running code. That matches
     the deployment warning earlier.</li>

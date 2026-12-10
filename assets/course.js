@@ -305,6 +305,14 @@
     return { state: state, unit: unit };
   }
 
+  function readParts() {
+    try { return JSON.parse(localStorage.getItem("afg.parts") || "{}") || {}; }
+    catch (e) { return {}; }
+  }
+  function saveParts(o) {
+    try { localStorage.setItem("afg.parts", JSON.stringify(o)); } catch (e) { /* private mode */ }
+  }
+
   function mountSyllabus(course) {
     var host = document.getElementById("course-outline");
     if (!host) return null;
@@ -327,13 +335,19 @@
         p.total + " of " + p.total + ' steps. <a href="lessons/07-recap.html#the-whole-picture">Re-read the recap</a>.</span></div>';
     }
 
-    var lastPart = null;
+    var lastPart = null, groupOpen = false, collapsed = readParts();
     for (var i = 0; i < course.units.length; i++) {
       var u = course.units[i], up = p.byUnit[u.id] || { done: 0, total: u.steps.length };
       if (u.part && u.part !== lastPart) {
+        if (groupOpen) html += "</div></div></div>";
         lastPart = u.part;
-        html += '<div class="outline-part">' +
-          (u.part === "I" ? "Part I · The fundamentals" : "Part II · The AWS guide") + "</div>";
+        var shut = !!collapsed[u.part];
+        html += '<div class="outline-group' + (shut ? " is-collapsed" : "") + '" data-part="' + esc(u.part) + '">' +
+          '<button class="outline-part" type="button" aria-expanded="' + (shut ? "false" : "true") + '">' +
+          "<span>" + (u.part === "I" ? "Part I · The fundamentals" : "Part II · The AWS guide") + "</span>" +
+          '<svg class="outline-part__chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' +
+          '</button><div class="outline-group__body"><div class="outline-group__clip">';
+        groupOpen = true;
       }
       var pct = up.total ? Math.round((up.done / up.total) * 100) : 0;
       var done = up.done === up.total && up.total > 0;
@@ -355,7 +369,19 @@
       }
       html += "</section>";
     }
+    if (groupOpen) html += "</div></div></div>";
     host.innerHTML = html;
+    var parts = host.querySelectorAll(".outline-part");
+    for (var q = 0; q < parts.length; q++) {
+      parts[q].addEventListener("click", function () {
+        var group = this.parentNode;
+        var sh = group.classList.toggle("is-collapsed");
+        this.setAttribute("aria-expanded", sh ? "false" : "true");
+        var st = readParts();
+        st[group.getAttribute("data-part")] = sh;
+        saveParts(st);
+      });
+    }
     return p;
   }
 

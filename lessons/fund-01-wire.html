@@ -40,12 +40,13 @@
   </p>
   <div class="callout">
     <p><strong>Six questions, in order.</strong> Name → address → route → keys → request → process.
-    Part I spends one unit on each, in that order, because that is the order failures present in.</p>
+    Part I spends one unit on each — DNS, packets, TCP, TLS, HTTP, Linux — roughly in the order
+    failures present in.</p>
   </div>
 
   <h2 id="the-path">The path, once</h2>
   <div class="card">
-    <svg class="topology" viewBox="0 0 900 240" role="img" aria-label="The full path of one request: stub resolver, recursive resolver, root, TLD, authoritative server, then TCP, TLS, HTTP, load balancer, application and database">
+    <svg class="topology" viewBox="0 0 900 240" role="img" aria-label="The full path of one request: stub resolver, recursive resolver, root, TLD, authoritative server, then TCP, TLS, HTTP, the load balancer and the process that answers">
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0 0 L10 5 L0 10 z" fill="#46536e"></path>
@@ -100,8 +101,9 @@
 
   <h2 id="how-this-reads">How this part reads</h2>
   <p>
-    Every step is the same five parts: a scene, one idea, a command whose output you can recognise,
-    a real incident from our own channels (anonymised, not invented), and a checkpoint. The incidents
+    Most steps follow the same shape: a scene, one idea, a command whose output you can recognise,
+    and — where the unit has one to tell — a real incident from our own channels (anonymised, not
+    invented). Units 2–9 close with a checkpoint. The incidents
     are the reason this part exists — they are the ones that were genuinely hard, including a
     connection timeout that survived a packet capture and a call with an upstream, and was fixed by
     reusing an HTTP client.
@@ -117,6 +119,15 @@
     task's <code>ulimit</code>, the same queue becomes an autoscaling policy. Nothing new appears;
     the same boxes get labels.
   </p>
+
+  <details class="sayback">
+    <summary>Say it back — three questions</summary>
+    <ol>
+      <li>Name the six things that must be true for one HTTPS request, in order.</li>
+      <li>Which two of them can produce the same symptom — a timeout — without anything being down?</li>
+      <li>Why is "it's the network" not a diagnosis?</li>
+    </ol>
+  </details>
 
   <div class="pager">
     <a href="../index.html"><small>Back</small>← Start</a>

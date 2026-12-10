@@ -105,6 +105,15 @@ $ curl -v https://api.example.com 2&gt;&amp;1 | grep -E "subject:|issuer:|expire
     <p class="explain">Without SNI the server cannot know which name you meant and falls back to the default certificate, which may not cover the IP or the name you expected.</p>
   </div>
 
+  <details class="sayback">
+    <summary>Say it back — three questions</summary>
+    <ol>
+      <li>What does SNI let a load balancer do, and what happens when a client does not send it?</li>
+      <li>Why does an incomplete chain work in a browser and fail in a fresh container?</li>
+      <li>Which four TLS failures can you tell apart from the error string alone?</li>
+    </ol>
+  </details>
+
   <div class="pager">
     <a href="fund-04-tcp.html"><small>Back</small>← Unit 4: TCP, the part that bites</a>
     <a class="next" href="fund-06-http.html"><small>Next</small>Unit 6: HTTP at the edge →</a>

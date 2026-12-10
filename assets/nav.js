@@ -28,6 +28,7 @@
     { href: "lessons/04-containers.html", label: "ECS & ECR" },
     { href: "lessons/05-terraform.html", label: "Terraform" },
     { href: "lessons/06-simulator.html", label: "Playground" },
+    { href: "lessons/08-estate.html", label: "The rest" },
     { href: "lessons/07-recap.html", label: "Recap" }
   ];
 
@@ -111,13 +112,19 @@
 
     html += '<nav class="course" aria-label="Course">';
     if (course) {
-      var lastPart = null;
+      var lastPart = null, groupOpen = false, collapsed = readParts();
       course.units.forEach(function (u, ui) {
         var open = u.page === HERE;
         if (u.part && u.part !== lastPart) {
+          if (groupOpen) html += "</div></div></div>";
           lastPart = u.part;
-          html += '<div class="side-part">' +
-            (u.part === "I" ? "Part I · Fundamentals" : "Part II · The AWS guide") + "</div>";
+          var shut = !!collapsed[u.part] && !open;
+          html += '<div class="side-group' + (shut ? " is-collapsed" : "") + '" data-part="' + esc(u.part) + '">' +
+            '<button class="side-part" type="button" aria-expanded="' + (shut ? "false" : "true") + '">' +
+            "<span>" + (u.part === "I" ? "Part I · The fundamentals" : "Part II · The AWS guide") + "</span>" +
+            '<svg class="side-part__chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' +
+            '</button><div class="side-group__body"><div class="side-group__clip">';
+          groupOpen = true;
         }
         var udone = 0;
         u.steps.forEach(function (st) { if (done[u.id + "#" + st.id]) udone++; });
@@ -140,6 +147,7 @@
         });
         html += "</ul></div></div></section>";
       });
+      if (groupOpen) html += "</div></div></div>";
     }
     html += "</nav>";
 
@@ -216,7 +224,26 @@
     }
   }
 
+  function readParts() {
+    try { return JSON.parse(localStorage.getItem("afg.parts") || "{}") || {}; }
+    catch (e) { return {}; }
+  }
+  function saveParts(o) {
+    try { localStorage.setItem("afg.parts", JSON.stringify(o)); } catch (e) { /* private mode */ }
+  }
+
   function wireSide() {
+    var partBtns = document.querySelectorAll(".side-part");
+    for (var b = 0; b < partBtns.length; b++) {
+      partBtns[b].addEventListener("click", function () {
+        var group = this.parentNode;
+        var shut = group.classList.toggle("is-collapsed");
+        this.setAttribute("aria-expanded", shut ? "false" : "true");
+        var st = readParts();
+        st[group.getAttribute("data-part")] = shut;
+        saveParts(st);
+      });
+    }
     var heads = document.querySelectorAll(".mod__head");
     for (var i = 0; i < heads.length; i++) {
       heads[i].addEventListener("click", function () {

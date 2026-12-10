@@ -84,32 +84,61 @@ X-Request-Id: 5f2c...</code></pre>
 
   <h2 id="balancers-and-health-checks">ALB, NLB, health checks and the path through nginx</h2>
   <p>
-    An ALB understands HTTP: it can route by path or host, terminate TLS, and check
-    <code>/health</code>. An NLB forwards packets: it is faster and protocol-agnostic, and it does not
-    understand status codes. Behind either, a target is only in rotation if its health check passes —
-    interval × unhealthy threshold is the worst-case detection time, and that number belongs in your
-    incident notes.
+    A load balancer is two decisions: which target gets this connection, and whether a target is
+    allowed to receive one at all. The two AWS balancers differ in what they can see.
+  </p>
+  <div class="table-wrap"><table>
+    <thead><tr><th></th><th>Application Load Balancer</th><th>Network Load Balancer</th></tr></thead>
+    <tbody>
+      <tr><td>Layer</td><td>HTTP/HTTPS (L7)</td><td>TCP/UDP/TLS (L4)</td></tr>
+      <tr><td>Can route on</td><td>Host, path, header, method</td><td>Nothing — it forwards flows</td></tr>
+      <tr><td>Sees status codes</td><td>Yes, and checks them</td><td>No, only connection success</td></tr>
+      <tr><td>Preserves client IP</td><td>Via <code>X-Forwarded-For</code></td><td>Yes, by default</td></tr>
+      <tr><td>Static IPs</td><td>No</td><td>Yes, one per AZ</td></tr>
+      <tr><td>Typical use</td><td>Web APIs behind one name</td><td>Non-HTTP protocols, IP allowlists, extreme throughput</td></tr>
+    </tbody>
+  </table></div>
+  <p>
+    Behind either, a target is in rotation only if its health check passes. The detection time is
+    <strong>interval × unhealthy threshold</strong>; with a 30-second interval and a threshold of 3,
+    a dead target keeps receiving traffic for up to 90 seconds. That number belongs in your incident
+    notes, because it explains why errors continue after "the fix".
   </p>
   <p>
     When a proxy sits between the balancer and the app — ALB → nginx → instances, for example — there
     are two health conversations and two sets of timeouts. A 502 usually means nginx could not reach
-    the app; a 504 means it reached it and waited too long.
+    the app; a 504 means it reached it and waited too long. Deregistration delay is the mirror image:
+    on the way out, a target keeps serving until in-flight requests finish or the delay expires, which
+    is why a rolling deploy can look healthy while old connections still fail.
   </p>
 
   <h2 id="waf-and-allowlists">WAF, rate limits and the IP allowlist economy</h2>
   <p>
-    A WAF is a set of rules evaluated before your application: managed rules for known attacks, IP
-    sets for allow/deny, rate-based rules for floods. It is effective, and it is also where a
-    well-meaning block takes out a real customer. Two habits prevent most of that:
-    </p>
-  <ul>
-    <li>Log the rule ID and the matched field on every block; "blocked by WAF" is not an incident note.</li>
-    <li>Remember that partners see your <em>NAT addresses</em>. An allowlist entry is an egress fact, not an inbound one.</li>
-  </ul>
+    A WAF evaluates rules before your application sees the request. Understanding the order is the
+    difference between "blocked by WAF" and a diagnosis:
+  </p>
+  <ol>
+    <li><strong>Managed rule groups</strong> — vendor-maintained signatures for known attacks (SQLi, XSS, bad bots). They are broad by design, which is why they produce false positives on unusual but legitimate payloads.</li>
+    <li><strong>Your rules</strong> — IP sets (allow/deny), geo, header or path matches, evaluated by priority. A low-priority number runs first; a deny there beats a later allow.</li>
+    <li><strong>Rate-based rules</strong> — count requests per source over a window and block above a threshold. The window is coarse, so a burst can pass before the rule reacts, and a shared NAT can get an innocent customer blocked.</li>
+  </ol>
+  <p>
+    Two habits prevent most self-inflicted outages. First, <strong>log the rule ID and matched field on
+    every block</strong> — "blocked by WAF" is not an incident note, and without the rule ID you cannot
+    tell a scanner block from a customer lockout. Second, remember that partners see your
+    <strong>NAT addresses</strong>: an allowlist entry is an egress fact, not an inbound one, and a
+    shared egress IP means one bad actor can get everyone behind it throttled.
+  </p>
+  <p>
+    The operational cost is real. Our channels' most common network task is not routing — it is
+    allowlisting NAT IPs for identity providers, log pipelines and partner callbacks, or blocking a
+    scanner without catching a real user in the same range. A WAF is a product surface that needs an
+    owner, not a switch you turn on once.
+  </p>
   <div class="callout warn">
-    <p><strong>Our channels' most common network task is not routing — it is allowlisting NAT IPs</strong>
-    for identity providers, log pipelines and partner callbacks. If you cannot say which address your
-    service egresses from, you cannot debug half of these threads.</p>
+    <p><strong>Test a block before you believe it.</strong> Replay the exact request from a known-good
+    source and from the blocked source. If both are blocked, the rule is broader than you think; if
+    only one is, you have found the matching field.</p>
   </div>
 
   <h3 id="check-yourself">Check yourself</h3>
@@ -131,6 +160,15 @@ X-Request-Id: 5f2c...</code></pre>
     </div>
     <p class="explain">Retries multiply across layers. One layer, bounded attempts, jitter and idempotency keep a blip from becoming a storm.</p>
   </div>
+
+  <details class="sayback">
+    <summary>Say it back — three questions</summary>
+    <ol>
+      <li>Which balancer can route on a path, and which one can preserve the client IP by default?</li>
+      <li>A 504 appears in the load balancer log while the app logs a 200 ms response. What are the two most likely explanations?</li>
+      <li>Why can a rate-based WAF rule punish an innocent customer?</li>
+    </ol>
+  </details>
 
   <div class="pager">
     <a href="fund-05-tls.html"><small>Back</small>← Unit 5: TLS without the mystique</a>

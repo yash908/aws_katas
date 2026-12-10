@@ -5,10 +5,12 @@ anything; the constraints below are load-bearing, not style preferences.
 
 ## What this is
 
-A static, offline teaching site: hand-written HTML pages plus vanilla-JS helpers.
-It explains AWS networking and containers — VPC, subnets, CIDR, route tables, NAT, peering,
-security groups vs NACLs, Route 53, Cloud Map, ECR, ECS, CloudWatch, and the two ECS IAM roles —
-then re-reads the real `eldia-axis/deployment/ecs/` Terraform line by line. Values are genericised.
+A static, offline teaching site: twenty-four hand-written HTML pages plus vanilla-JS helpers.
+Part I teaches the network and Linux underneath — DNS, packets and NAT, TCP, TLS, HTTP,
+processes, queues, debugging — from real incidents. Part II puts AWS names on them: VPC, subnets,
+CIDR, route tables, NAT, peering, security groups vs NACLs, Route 53, Cloud Map, ECR, ECS,
+CloudWatch, Lambda in a VPC, endpoints/PrivateLink, CloudFront and NLB, then re-reads the real
+`eldia-axis/deployment/ecs/` Terraform line by line. Values are genericised.
 
 ## Run it
 
@@ -25,7 +27,7 @@ There is no build, no package manager, no test runner, no framework.
   no CDN links, no web fonts. Pure relative paths from the repo root.
 - **No external requests.** `assets/nav.js` says "No external requests" and means it. Everything
   the page needs ships in the repo.
-- **Vanilla JS only.** The helpers in `assets/` use IIFEs and plain DOM APIs. No jQuery, no build-time transforms.
+- **Vanilla JS only.** Helpers in `assets/` use IIFEs and plain DOM APIs. No jQuery, no build-time transforms.
 - **Dark theme via CSS custom properties.** All colours come from `:root` in `assets/style.css`
   (`--bg`, `--panel`, `--ink`, `--muted`, `--line`, `--accent`, `--accent-2`, `--ok`, `--warn`,
   `--bad`). Never hard-code a hex in markup.
@@ -36,10 +38,10 @@ There is no build, no package manager, no test runner, no framework.
 
 | Contract | Where | Rule |
 |---|---|---|
-| Nav | `assets/nav.js` → `PAGES` | A new page must be added here or it is unreachable. Labels are short (Start, Foundations, Routing, Route 53, ECS & ECR, Terraform, Playground, Recap). |
+| Nav | `assets/nav.js` → `PAGES` | A new page must be added here or it is unreachable. Labels are short (Start, The wire, DNS, Packets, TCP, TLS, HTTP, Linux, Queues, Debugging, Foundations, Routing, Route 53, ECS & ECR, Terraform, Playground, The rest, Recap, plus the reference pages). |
 | Quiz | any `.quiz[data-answer="<index>"]` with `.opts > button` children and a `.explain` | `data-answer` is a **0-based** index into the buttons. `nav.js` latches `data-done="1"` on first click — one attempt per card. |
 | Calculator | `assets/cidr.js` | Expects the input/output element IDs used by `lessons/01-foundations.html`. |
-| Playground | `assets/sim.js`, `assets/vpc-sim.js` | State is checked-equals-available. Presets cover every injectable failure. A failed AZ leaves the ALB using healthy targets in the remaining zones. The VPC lab keeps Cloud Map DNS, peering or Transit Gateway routes, security groups and ACLs, service health, and the return path as separate checks. Add a preset for every new failure mode you teach. |
+| Playground | `assets/sim.js`, `assets/vpc-sim.js` | Presets cover every injectable failure. A failed AZ leaves the ALB using healthy targets in the remaining zones. The VPC lab keeps Cloud Map DNS, peering or Transit Gateway routes, security groups, ACLs, service health, and the return path as separate checks. |
 | Headings | every page | Every `h1`–`h3` carries a slug `id` so sections are linkable. Keep them stable; other pages and `index.json` point at them. |
 | Footer | every page | `Values genericized; not affiliated with Amazon Web Services.` |
 | Search | `assets/search-data.js` → `window.AFG_SEARCH` | **Generated.** Never hand-edit: run `python3 tools/build_search_index.py`. The corpus must be a JS file, not JSON — `fetch()` of JSON is blocked under `file://`. |
@@ -54,15 +56,16 @@ There is no build, no package manager, no test runner, no framework.
 | File | Role | Terraform it quotes |
 |---|---|---|
 | `index.html` | start page: four jobs, running example, lesson + reference tiles | — |
-| `lessons/fund-01-wire.html` … `fund-09-debug.html` | Part I — the wire, DNS, packets/NAT, TCP, TLS, HTTP, Linux, queues, debugging; 48 steps | — |
+| `lessons/fund-01-wire.html` … `fund-09-debug.html` | Units 1–9 — the wire, DNS, packets/NAT, TCP, TLS, HTTP, Linux, queues, debugging; 48 steps, 19 quizzes | — |
 | `lessons/00-from-scratch.html` | Unit 10 — sockets, DNS, handshakes, before any AWS noun; 8 steps, 3 quizzes | — |
-| `lessons/01-foundations.html` | Lesson 1 — region/AZ/VPC/subnet, CIDR calculator, reserved IPs, Fargate vs EC2+Spot | — |
-| `lessons/02-routing.html` | Lesson 2 — route tables, IGW/NAT, peering vs TGW, SG vs NACL | — |
-| `lessons/03-dns.html` | Lesson 3 — public/private zones, aliases, policies, ECS Service Discovery | — (quotes `envrc.uat` namespace var) |
-| `lessons/04-containers.html` | Lesson 4 — ECR, ECS, capacity providers, two IAM roles, CloudWatch | `ecr.tf`, `ecs_task_definition.tf` |
-| `lessons/05-terraform.html` | Lesson 5 — annotated `deployment/ecs/*.tf`, 9 sections | `backend.tf`, `variables.tf`, `envrc.uat`, `vpc.tf`, `sg.tf`, `ecr.tf`, `ecs_cluster.tf`, `ecs_service.tf`, `ecs_task_definition.tf`, `alb.tf` |
-| `lessons/06-simulator.html` | Playground — browser request path, AZ failover, Cloud Map, VPC peering vs Transit Gateway, return routes, security groups, ACLs, and service failures | — |
-| `lessons/07-recap.html` | mental model, decision tree, 5-question final | — |
+| `lessons/01-foundations.html` | Unit 11 — region/AZ/VPC/subnet, CIDR calculator, reserved IPs, Fargate vs EC2+Spot | — |
+| `lessons/02-routing.html` | Unit 12 — route tables, IGW/NAT, peering vs TGW, SG vs NACL | — |
+| `lessons/03-dns.html` | Unit 13 — public/private zones, aliases, policies, ECS Service Discovery | — (quotes `envrc.uat` namespace var) |
+| `lessons/04-containers.html` | Unit 14 — ECR, ECS, capacity providers, two IAM roles, CloudWatch | `ecr.tf`, `ecs_task_definition.tf` |
+| `lessons/05-terraform.html` | Unit 15 — annotated `deployment/ecs/*.tf`, 9 sections | `backend.tf`, `variables.tf`, `envrc.uat`, `vpc.tf`, `sg.tf`, `ecr.tf`, `ecs_cluster.tf`, `ecs_service.tf`, `ecs_task_definition.tf`, `alb.tf` |
+| `lessons/06-simulator.html` | Unit 16 — browser request path, AZ failover, Cloud Map, VPC peering vs Transit Gateway, ACLs, security groups, and service failures | — |
+| `lessons/08-estate.html` | Unit 17 — Lambda in a VPC, endpoints/PrivateLink, CloudFront, NLB | — |
+| `lessons/07-recap.html` | Unit 18 — mental model, decision tree, 5-question final | — |
 | `reference/diagnostics.html` | reference — 13 error strings → layer → ordered checks, decision ladder, OS↔AWS table | — |
 | `reference/secrets.html` | reference — `environment` vs `secrets`, resolution path, rotation, KMS | task-def `secrets` shape |
 | `reference/deploy.html` | reference — task lifecycle, the two percentages, circuit breaker, the two autoscalers | `deployment_configuration` |
@@ -82,8 +85,8 @@ level down, in `lessons/` or `reference/`.
 
 ### Course contract
 
-The learning order is data, not markup: `assets/course-data.js` is strict JSON with 17 units in two parts
-(part I fundamentals 1–9, part II the AWS guide 10–17), each
+The learning order is data, not markup: `assets/course-data.js` is strict JSON with 18 units in two parts
+(part I fundamentals 1–9, part II the AWS guide 10–18), each
 `{id, label, title, page, minutes, summary, learn[], steps[{id,title}]}`.
 
 - A unit's `steps` must equal the `h2` ids on its page, **in order**. `tools/check.py` rule 7 fails otherwise.
@@ -124,12 +127,11 @@ links.
 | Internet gateway vs NAT gateway | `lessons/02-routing.html#internet-gateway-vs-nat-gateway` |
 | Network ACL | `lessons/02-routing.html#security-groups-vs-network-acls` |
 | Private vs public subnet | `lessons/01-foundations.html#region-availability-zone-vpc-subnet` |
-| Request path and AZ failover | `lessons/06-simulator.html#break-it-on-purpose`, `lessons/06-simulator.html#the-layer-order-to-check` |
-| Service discovery and VPC-to-VPC reachability | `lessons/06-simulator.html#private-vpc-to-vpc-calls` |
 | Reserved addresses | `lessons/01-foundations.html#why-ip-addressing-is-the-foundation` |
 | Route table / longest prefix | `lessons/02-routing.html#route-tables` |
 | Route 53 hosted zones, routing policies | `lessons/03-dns.html` |
 | Security group | `lessons/02-routing.html#security-groups-vs-network-acls`, `lessons/05-terraform.html#4-security-groups-the-firewall-rules` |
+| Service discovery and VPC-to-VPC reachability | `lessons/06-simulator.html#private-vpc-to-vpc-calls` |
 | Terraform backend / state | `lessons/05-terraform.html#1-provider-and-backend-where-the-state-lives` |
 | Transit Gateway vs peering | `lessons/02-routing.html#vpc-peering-vs-transit-gateway` |
 | VPC peering (overlap, transitivity) | `lessons/01-foundations.html#why-overlapping-cidrs-break-connectivity`, `lessons/05-terraform.html#3-vpc-peering-is-present-but-switched-off` |

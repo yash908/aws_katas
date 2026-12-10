@@ -91,11 +91,11 @@
 
     <rect class="box box-bad" x="486" y="74"  width="398" height="46" rx="10"></rect>
     <text class="t" x="502" y="96">Placement: memory, ENIs, subnet IPs, ASG max</text>
-    <text class="s" x="502" y="112">Lesson 1 · capacity and addressing</text>
+    <text class="s" x="502" y="112">Unit 11 · capacity and addressing</text>
 
     <rect class="box box-bad" x="486" y="140" width="398" height="46" rx="10"></rect>
     <text class="t" x="502" y="162">Image ref, execution role, path to ECR</text>
-    <text class="s" x="502" y="178">Lesson 4 · the two IAM roles</text>
+    <text class="s" x="502" y="178">Unit 14 · the two IAM roles</text>
 
     <rect class="box box-bad" x="486" y="206" width="398" height="46" rx="10"></rect>
     <text class="t" x="502" y="228">Execution role, secret ARN, secrets endpoint</text>
@@ -107,7 +107,7 @@
 
     <rect class="box box-warn" x="486" y="338" width="398" height="46" rx="10"></rect>
     <text class="t" x="502" y="360">Health contract, target group, security group</text>
-    <text class="s" x="502" y="376">Lesson 2 · filtering, Lesson 4 · 503</text>
+    <text class="s" x="502" y="376">Unit 12 · filtering, Unit 14 · 503</text>
 
     <line class="edge" x1="210" y1="54"  x2="210" y2="72"  marker-end="url(#a)"></line>
     <line class="edge" x1="210" y1="120" x2="210" y2="138" marker-end="url(#a)"></line>
@@ -234,7 +234,7 @@
         <code>GET /v2/…</code> with a bearer token. Every failure mode above is one of those four
         steps. There is no magic in it.</p>
       </div>
-      <p class="small muted">Explained in <a href="../lessons/04-containers.html#the-two-iam-roles">Lesson 4 · the two IAM roles</a> and <a href="../lessons/05-terraform.html#5-ecr-one-repository-per-service">Lesson 5 §5</a>.</p>
+      <p class="small muted">Explained in <a href="../lessons/04-containers.html#the-two-iam-roles">Unit 14 · the two IAM roles</a> and <a href="../lessons/05-terraform.html#5-ecr-one-repository-per-service">Unit 15 §5</a>.</p>
     </div>
   </article>
 
@@ -290,7 +290,7 @@
         never runs your program either. "It never started" and "it started and died" are different
         failures and want different tools.</p>
       </div>
-      <p class="small muted">Explained in <a href="../lessons/01-foundations.html#fargate-vs-ec2-spot-for-ecs-tasks">Lesson 1 · Fargate vs EC2+Spot</a>.</p>
+      <p class="small muted">Explained in <a href="../lessons/01-foundations.html#fargate-vs-ec2-spot-for-ecs-tasks">Unit 11 · Fargate vs EC2+Spot</a>.</p>
     </div>
   </article>
 
@@ -450,7 +450,7 @@
         retransmits climbing on a one-way path. A firewall <code>DROP</code> is indistinguishable from
         a dead host until you count packets on both ends.</p>
       </div>
-      <p class="small muted">Rules and routes in <a href="../lessons/02-routing.html#putting-it-together-reachability-needs-all-three">Lesson 2 · reachability needs all three</a>.</p>
+      <p class="small muted">Rules and routes in <a href="../lessons/02-routing.html#putting-it-together-reachability-needs-all-three">Unit 12 · reachability needs all three</a>.</p>
     </div>
   </article>
 
@@ -477,7 +477,7 @@
         AWS did not invent DNS; it put a resolver at a fixed address inside every VPC and made the
         private zone visible only where you associate it.</p>
       </div>
-      <p class="small muted">Resolver chain in <a href="../lessons/03-dns.html#hosted-zones-public-and-private">Lesson 3 · hosted zones</a>.</p>
+      <p class="small muted">Resolver chain in <a href="../lessons/03-dns.html#hosted-zones-public-and-private">Unit 13 · hosted zones</a>.</p>
     </div>
   </article>
 
@@ -499,7 +499,7 @@
         <li>Credential caching: the SDK caches the role's credentials, so a policy change can take minutes to take effect — do not "fix" it twice.</li>
         <li>Explicit <code>Deny</code> in a permissions boundary or SCP outranks any allow.</li>
       </ol>
-      <p class="small muted">Explained in <a href="../lessons/04-containers.html#the-two-iam-roles">Lesson 4 · the two IAM roles</a>.</p>
+      <p class="small muted">Explained in <a href="../lessons/04-containers.html#the-two-iam-roles">Unit 14 · the two IAM roles</a>.</p>
     </div>
   </article>
 
@@ -512,7 +512,7 @@
       <p class="why">
         ECS Exec is on (<code>enable_execute_command = true</code>) but the shell cannot open. The flag
         only exposes a channel; the permission and the network path are separate. See the callout in
-        <a href="../lessons/05-terraform.html#7-the-ecs-service-placement-networking-rolling-deploys">Lesson 5 §7</a>.
+        <a href="../lessons/05-terraform.html#7-the-ecs-service-placement-networking-rolling-deploys">Unit 15 §7</a>.
       </p>
       <ol>
         <li>Task role needs the four <code>ssmmessages</code> channel actions (<code>CreateControlChannel</code>, <code>CreateDataChannel</code>, <code>OpenControlChannel</code>, <code>OpenDataChannel</code>). <code>ssm:StartSession</code> belongs to whoever runs <code>execute-command</code>, not the task.</li>
@@ -568,7 +568,7 @@
   </div>
 
   <div class="pager">
-    <a href="../lessons/05-terraform.html"><small>Back</small>← Lesson 5: Terraform</a>
+    <a href="../lessons/05-terraform.html"><small>Back</small>← Unit 15: Terraform</a>
     <a class="next" href="../lessons/07-recap.html"><small>Next</small>Recap →</a>
   </div>
 </main>

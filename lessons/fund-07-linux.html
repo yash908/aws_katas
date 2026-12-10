@@ -23,7 +23,7 @@
   <h2 id="process-and-thread">Processes, threads and what the kernel schedules</h2>
   <p>
     A process owns an address space; threads share it. The scheduler does not care about your
-    framework — it schedules threads. A service that "has 4 workers" but shows 40 runnable threads is
+    framework — it schedules threads. A service that "has 4 workers" but shows 40 threads is
     telling you something about its concurrency model, and a service with one thread cannot use four
     cores no matter what the CPU graph says.
   </p>
@@ -49,6 +49,14 @@ procs -----------memory---------- ---swap-- -----io---- --system-- ------cpu----
   <pre><code>$ cat /sys/fs/cgroup/cpu.max            # e.g. 200000 100000 = 2 CPUs
 $ cat /sys/fs/cgroup/cpu.stat           # nr_throttled / throttled_usec
 $ top -b -n1 | head -12</code></pre>
+  <p>
+    The quota is enforced over a period, not continuously. A limit of <code>200000 100000</code> means
+    two hundred milliseconds of CPU time per 100 ms period — two cores' worth — but it is handed out
+    in 100 ms slices. A burst that needs four cores for 60 ms — 240 ms of CPU against a 200 ms quota
+    — gets paused once the quota is spent, then resumed next period. That
+    is why a service can show 40% average CPU and still be throttled, and why <code>throttled_usec</code>
+    divided by <code>nr_periods</code> is a better latency predictor than utilisation.
+  </p>
   <div class="callout">
     <p><strong>Throttling looks like a slow application, not a busy one.</strong> If <code>nr_throttled</code>
     climbs while CPU utilisation sits below the limit, the process is being paused in slices — latency
@@ -58,7 +66,7 @@ $ top -b -n1 | head -12</code></pre>
   <h2 id="memory-and-the-oom-killer">RSS, page cache, arenas and the OOM killer</h2>
   <p>
     <strong>VSZ</strong> is address space, <strong>RSS</strong> is resident pages. A process with 4 GB
-    RSS may be mostly shared libraries and page cache; a process with 400 MB RSS may be entirely
+    RSS may be mostly shared libraries and file-backed pages; a process with 400 MB RSS may be entirely
     anonymous memory that cannot be reclaimed. When the cgroup limit is reached, the kernel picks a
     victim by <code>oom_score</code> and kills it — the application usually logs nothing, because it
     was not asked.
@@ -66,18 +74,43 @@ $ top -b -n1 | head -12</code></pre>
   <pre><code>$ free -m
 $ cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max
 $ dmesg -T | grep -i -E "killed process|oom" | tail -5</code></pre>
+  <h3 id="leak-or-fragmentation">Is it a leak, or just fragmentation?</h3>
   <p>
-    Long-running services that grow with uptime are often not leaking in the application sense:
-    glibc creates per-thread malloc arenas, and memory can fragment across them. Setting
-    <code>MALLOC_ARENA_MAX</code> (or switching to jemalloc) is a real fix our engineers have reached
-    for, precisely because RSS grew while the heap looked stable.
+    An <strong>arena</strong> is a pool of memory that a thread allocates from without contending with
+    every other thread. glibc creates up to eight arenas per core by default, and each one holds onto
+    freed memory instead of returning it to the kernel immediately. On a service with many threads,
+    RSS can climb to several gigabytes while the live heap is a few hundred megabytes — that is
+    fragmentation, not a leak.
+  </p>
+  <p>
+    Three observations separate the two:
+  </p>
+  <ul>
+    <li><strong>RSS grows but live objects do not.</strong> A heap profile (or <code>jmap</code>,
+      <code>pprof</code>, <code>tracemalloc</code>) shows a stable live set while RSS climbs.</li>
+    <li><strong>It plateaus.</strong> Fragmentation settles at a high-water mark; a leak keeps climbing
+      until the OOM killer intervenes.</li>
+    <li><strong>It correlates with thread count, not traffic.</strong> More threads, more arenas, more
+      retained space — independent of request rate.</li>
+  </ul>
+  <p>
+    Setting <code>MALLOC_ARENA_MAX</code> (commonly 2) or switching to jemalloc caps the per-thread
+    pools. It trades a little allocator contention for a much smaller and more predictable RSS. This
+    is the mitigation to try when a service's memory grows with uptime and the heap looks clean —
+    our own attempt at it was still an experiment, not a confirmed fix.
+  </p>
+  <p>
+    Page cache is the third confusing number. Cached file pages are reclaimable, so a machine showing
+    90% in <code>buff/cache</code> and little <em>free</em> is healthy; read the <code>available</code>
+    column, not <code>free</code>, and read the cgroup's <code>memory.current</code> when the process
+    runs in a container with a limit.
   </p>
 
   <h2 id="file-descriptors">Everything is a file descriptor</h2>
   <p>
     Sockets, pipes, log files, inotify handles — all file descriptors. Each process has a soft and a
     hard limit (<code>ulimit -n</code>), and each accepted connection consumes at least one. A proxy
-    consumes two per proxied request (client and upstream), which is why an nginx worker configured
+    consumes two per proxied connection (client and upstream), which is why an nginx worker configured
     for 1024 connections with an OS limit of 1024 hits <code>EMFILE</code> before it hits CPU.
   </p>
   <pre><code>$ ulimit -n
@@ -133,6 +166,15 @@ $ iostat -xz 1 3           # %util and await, if sysstat is installed</code></pr
     </div>
     <p class="explain">Throttling pauses work while utilisation stays under the quota, producing latency spikes with no CPU graph to match.</p>
   </div>
+
+  <details class="sayback">
+    <summary>Say it back — three questions</summary>
+    <ol>
+      <li>How can a process be throttled while its average CPU is well under the limit?</li>
+      <li>What three observations distinguish fragmentation from a leak?</li>
+      <li>Which file do you read to confirm the kernel killed your process, and what does the line say?</li>
+    </ol>
+  </details>
 
   <div class="pager">
     <a href="fund-06-http.html"><small>Back</small>← Unit 6: HTTP at the edge</a>
